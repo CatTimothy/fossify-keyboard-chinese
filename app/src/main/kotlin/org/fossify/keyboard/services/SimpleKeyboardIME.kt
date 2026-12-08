@@ -88,7 +88,7 @@ import org.fossify.keyboard.helpers.LANGUAGE_BELARUSIAN_LATN
 import org.fossify.keyboard.helpers.LANGUAGE_BENGALI
 import org.fossify.keyboard.helpers.LANGUAGE_BULGARIAN
 import org.fossify.keyboard.helpers.LANGUAGE_CENTRAL_KURDISH
-import org.fossify.keyboard.helpers.LANGUAGE_CHINESE_TRADITIONAL_BOPOMOFO
+import org.fossify.keyboard.helpers.LANGUAGE_CHINESE_TW_BOPOMOFO
 import org.fossify.keyboard.helpers.LANGUAGE_CHUVASH
 import org.fossify.keyboard.helpers.LANGUAGE_CZECH_QWERTY
 import org.fossify.keyboard.helpers.LANGUAGE_CZECH_QWERTZ
@@ -234,7 +234,7 @@ class SimpleKeyboardIME : InputMethodService(), OnKeyboardActionListener, Shared
             TYPE_TEXT_VARIATION_URI, TYPE_TEXT_VARIATION_EMAIL_ADDRESS, TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS
         )
 
-        val isBopomofo = config.keyboardLanguage == LANGUAGE_CHINESE_TRADITIONAL_BOPOMOFO
+        val isBopomofo = config.keyboardLanguage == LANGUAGE_CHINESE_TW_BOPOMOFO
         if (!isBopomofo) {
             // Keep what was typed when switching to another language.
             bopomofoInput.finishComposing(currentInputConnection)
@@ -516,7 +516,7 @@ class SimpleKeyboardIME : InputMethodService(), OnKeyboardActionListener, Shared
     }
 
     override fun onCandidateSelected(candidate: String) {
-        if (config.keyboardLanguage == LANGUAGE_CHINESE_TRADITIONAL_BOPOMOFO) {
+        if (config.keyboardLanguage == LANGUAGE_CHINESE_TW_BOPOMOFO) {
             bopomofoInput.selectCandidate(candidate, currentInputConnection)
         } else {
             englishInput.selectSuggestion(candidate, currentInputConnection)
@@ -604,7 +604,7 @@ class SimpleKeyboardIME : InputMethodService(), OnKeyboardActionListener, Shared
             LANGUAGE_BENGALI -> R.xml.keys_letters_bengali
             LANGUAGE_BULGARIAN -> R.xml.keys_letters_bulgarian
             LANGUAGE_CENTRAL_KURDISH -> R.xml.keys_letters_central_kurdish
-            LANGUAGE_CHINESE_TRADITIONAL_BOPOMOFO -> R.xml.keys_letters_chinese_traditional_bopomofo
+            LANGUAGE_CHINESE_TW_BOPOMOFO -> R.xml.keys_letters_chinese_tw_bopomofo
             LANGUAGE_CHUVASH -> R.xml.keys_letters_chuvash
             LANGUAGE_CZECH_QWERTY -> R.xml.keys_letters_czech_qwerty
             LANGUAGE_CZECH_QWERTZ -> R.xml.keys_letters_czech_qwertz
