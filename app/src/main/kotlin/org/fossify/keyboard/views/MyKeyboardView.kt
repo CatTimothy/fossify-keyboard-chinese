@@ -67,6 +67,7 @@ import org.fossify.commons.helpers.FontHelper
 import org.fossify.commons.helpers.HIGHER_ALPHA
 import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.commons.helpers.isPiePlus
+import org.fossify.keyboard.BuildConfig
 import org.fossify.keyboard.R
 import org.fossify.keyboard.activities.ManageClipboardItemsActivity
 import org.fossify.keyboard.activities.SettingsActivity
@@ -118,6 +119,7 @@ import org.fossify.keyboard.models.ClipsSectionLabel
 import org.fossify.keyboard.models.ListItem
 import java.util.Arrays
 import java.util.Locale
+import kotlin.math.exp
 import kotlin.math.min
 
 @SuppressLint("UseCompatLoadingForDrawables", "ClickableViewAccessibility")
@@ -176,6 +178,7 @@ class MyKeyboardView @JvmOverloads constructor(
     var mOnKeyboardActionListener: OnKeyboardActionListener? = null
     private var mVerticalCorrection = 0
     private var mProximityThreshold = 0
+    private var keyProbabilities: Map<Int, Float>? = null
     private var mPopupPreviewX = 0
     private var mPopupPreviewY = 0
     private var mLastX = 0
@@ -246,6 +249,13 @@ class MyKeyboardView @JvmOverloads constructor(
         private const val DEBOUNCE_TIME = 70
         private const val REPEAT_INTERVAL = 50 // ~20 keys per second
         private const val MAX_CANDIDATES = 60
+
+        // The touch model for key probabilities, in key sizes.
+        private const val MAX_HIT_AREA_GROWTH = 0.25f
+        private const val TOUCH_SPREAD = 0.15f
+        private const val PROBABILITY_SMOOTHING = 0.5f
+        private const val DEBUG_MAX_TINT_ALPHA = 160
+        private const val PERCENT = 100
         private const val CANDIDATES_ROW_SHARE = 0.6f
         private const val TEXT_TO_ROW_HEIGHT = 0.7f
         private const val REPEAT_START_DELAY = 400
@@ -825,6 +835,10 @@ class MyKeyboardView @JvmOverloads constructor(
             canvas.translate(-key.x.toFloat(), -key.y.toFloat())
         }
 
+        if (BuildConfig.DEBUG) {
+            drawKeyProbabilities(canvas)
+        }
+
         // Overlay a dark rectangle to dim the keyboard
         if (mMiniKeyboardOnScreen) {
             paint.color = mKeyboardBackgroundColor.adjustAlpha(0.6f)
@@ -998,10 +1012,84 @@ class MyKeyboardView @JvmOverloads constructor(
         }
     }
 
+    /**
+     * Sets how likely each key is to be typed next, keyed by key code, or null to only use the
+     * key bounds. Near the edge of a key, a tap goes to a neighbour that is much more likely.
+     */
+    fun setKeyProbabilities(probabilities: Map<Int, Float>?) {
+        keyProbabilities = probabilities
+        if (BuildConfig.DEBUG) {
+            invalidateAllKeys()
+        }
+    }
+
+    /**
+     * Debug builds tint each key by how likely it is to be typed next, relative to the most likely
+     * key, and print its probability, to preview the predictions behind the hit areas.
+     */
+    private fun drawKeyProbabilities(canvas: Canvas) {
+        val probabilities = keyProbabilities ?: return
+        val max = probabilities.values.maxOrNull()?.takeIf { it > 0f } ?: return
+        val fill = Paint().apply { color = mPrimaryColor }
+        val text = Paint().apply {
+            isAntiAlias = true
+            color = mTextColor
+            textAlign = Paint.Align.CENTER
+            textSize = mTopSmallNumberSize
+        }
+        mKeys.forEach { key ->
+            val probability = probabilities[key.code] ?: return@forEach
+            fill.alpha = (DEBUG_MAX_TINT_ALPHA * probability / max).toInt()
+            val left = key.x.toFloat()
+            val top = key.y.toFloat()
+            canvas.drawRect(left, top, left + key.width, top + key.height, fill)
+            canvas.drawText(
+                "%.0f%%".format(Locale.US, probability * PERCENT),
+                left + key.width / 2f,
+                top + key.height - text.descent(),
+                text
+            )
+        }
+    }
+
     private fun getPressedKeyIndex(x: Int, y: Int): Int {
-        return mKeys.indexOfFirst {
+        val index = mKeys.indexOfFirst {
             it.isInside(x, y)
         }
+
+        val probabilities = keyProbabilities
+        if (probabilities == null || index == NOT_A_KEY || mKeys[index].code !in probabilities) {
+            return index
+        }
+        return getLikelyKeyIndex(x, y, probabilities) ?: index
+    }
+
+    /**
+     * Picks the key with the best mix of probability and distance from the tap, among the keys
+     * that have a probability and are at most [MAX_HIT_AREA_GROWTH] of their size away. The
+     * probabilities are smoothed, so the key under the finger wins unless a neighbour is much
+     * more likely.
+     */
+    private fun getLikelyKeyIndex(x: Int, y: Int, probabilities: Map<Int, Float>): Int? {
+        val uniform = 1f / probabilities.size
+        var bestIndex: Int? = null
+        var bestScore = 0.0
+        mKeys.forEachIndexed { index, key ->
+            val probability = probabilities[key.code] ?: return@forEachIndexed
+            val dx = maxOf(key.x - x, 0, x - (key.x + key.width)).toFloat() / key.width
+            val dy = maxOf(key.y - y, 0, y - (key.y + key.height)).toFloat() / key.height
+            if (dx > MAX_HIT_AREA_GROWTH || dy > MAX_HIT_AREA_GROWTH) {
+                return@forEachIndexed
+            }
+
+            val smoothed = PROBABILITY_SMOOTHING * uniform + (1 - PROBABILITY_SMOOTHING) * probability
+            val score = smoothed * exp(-(dx * dx + dy * dy) / (2 * TOUCH_SPREAD * TOUCH_SPREAD).toDouble())
+            if (score > bestScore) {
+                bestScore = score
+                bestIndex = index
+            }
+        }
+        return bestIndex
     }
 
     private fun detectAndSendKey(index: Int, x: Int, y: Int, eventTime: Long) {

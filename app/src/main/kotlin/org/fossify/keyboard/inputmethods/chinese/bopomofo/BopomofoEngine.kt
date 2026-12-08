@@ -23,6 +23,10 @@ class BopomofoEngine(private val languageModel: LanguageModel) {
     val composingText: String
         get() = walkResult.values.joinToString("") + syllable.reading
 
+    /** The syllable being typed, without a tone, e.g. "ㄏㄠ". */
+    val typingReading: String
+        get() = syllable.reading
+
     /** The readings of the composition separated by spaces, e.g. "ㄋㄧˇ ㄏㄠˇ", then the syllable being typed. */
     val composingReadings: String
         get() = (grid.readings + syllable.reading).filter { it.isNotEmpty() }.joinToString(" ")

@@ -17,9 +17,13 @@ import java.io.IOException
  * until it is committed: it is reported through [showComposition] to be shown above the keys.
  * After a commit, the candidates are predictions of what may follow, from [AssociatedPhrases].
  */
-class BopomofoInputHandler(private val showComposition: (ChineseComposition) -> Unit) {
+class BopomofoInputHandler(
+    private val showComposition: (ChineseComposition) -> Unit,
+    private val setKeyProbabilities: (Map<Int, Float>?) -> Unit = {},
+) {
     private var engine: BopomofoEngine? = null
     private var associatedPhrases: AssociatedPhrases? = null
+    private var syllableModel: SyllableModel? = null
 
     /** How far the cursor may move while predictions are shown, or -1 when none are. */
     private var predictionCursorAdvance = NO_PREDICTIONS
@@ -28,6 +32,10 @@ class BopomofoInputHandler(private val showComposition: (ChineseComposition) -> 
 
     /** False for fields where conversion should not happen, such as passwords. */
     var isEnabledForField = true
+        set(value) {
+            field = value
+            setKeyProbabilities(keyProbabilities)
+        }
 
     val isComposing: Boolean
         get() = engine?.isComposing == true
@@ -38,6 +46,7 @@ class BopomofoInputHandler(private val showComposition: (ChineseComposition) -> 
         if (!active) {
             engine = null
             associatedPhrases = null
+            syllableModel = null
             clearCandidates()
             return
         }
@@ -63,11 +72,20 @@ class BopomofoInputHandler(private val showComposition: (ChineseComposition) -> 
                 null
             }
 
+            val syllables = try {
+                SyllableModel.fromStream(assets.open(SyllableModel.ASSET_PATH))
+            } catch (e: IOException) {
+                Log.e(TAG, "Failed to load the Bopomofo syllables", e)
+                null
+            }
+
             Handler(Looper.getMainLooper()).post {
                 isLoading = false
                 if (lexicon != null && isLanguageActive) {
                     engine = BopomofoEngine(lexicon)
                     associatedPhrases = associated
+                    syllableModel = syllables
+                    setKeyProbabilities(keyProbabilities)
                 }
             }
         }
@@ -88,7 +106,9 @@ class BopomofoInputHandler(private val showComposition: (ChineseComposition) -> 
             }
 
             !engine.isComposing -> {
-                clearPredictions()
+                if (predictionCursorAdvance != NO_PREDICTIONS) {
+                    clearCandidates()
+                }
                 return false
             }
 
@@ -151,7 +171,7 @@ class BopomofoInputHandler(private val showComposition: (ChineseComposition) -> 
         if (!isComposing && predictionCursorAdvance != NO_PREDICTIONS) {
             val advance = newSelStart - oldSelStart
             if (newSelStart != newSelEnd || advance !in 0..predictionCursorAdvance) {
-                clearPredictions()
+                clearCandidates()
             }
         }
     }
@@ -161,7 +181,7 @@ class BopomofoInputHandler(private val showComposition: (ChineseComposition) -> 
         if (overflow.isNotEmpty()) {
             inputConnection.commitText(overflow, 1)
         }
-        showComposition(ChineseComposition(engine.composingReadings, engine.composingText, engine.candidates()))
+        show(ChineseComposition(engine.composingReadings, engine.composingText, engine.candidates()))
     }
 
     private fun commit(engine: BopomofoEngine, inputConnection: InputConnection, predict: Boolean = true) {
@@ -180,19 +200,26 @@ class BopomofoInputHandler(private val showComposition: (ChineseComposition) -> 
             clearCandidates()
         } else {
             predictionCursorAdvance = committedText.length
-            showComposition(ChineseComposition(candidates = predictions))
-        }
-    }
-
-    private fun clearPredictions() {
-        if (predictionCursorAdvance != NO_PREDICTIONS) {
-            clearCandidates()
+            show(ChineseComposition(candidates = predictions))
         }
     }
 
     private fun clearCandidates() {
         predictionCursorAdvance = NO_PREDICTIONS
-        showComposition(ChineseComposition())
+        show(ChineseComposition())
+    }
+
+    /** How likely each key is to be typed next, so that likely keys are easier to hit. */
+    private val keyProbabilities: Map<Int, Float>?
+        get() {
+            val engine = engine?.takeIf { isEnabledForField } ?: return null
+            val probabilities = syllableModel?.nextSymbolProbabilities(engine.typingReading)
+            return probabilities?.takeIf { it.isNotEmpty() }?.mapKeys { it.key.code }
+        }
+
+    private fun show(composition: ChineseComposition) {
+        showComposition(composition)
+        setKeyProbabilities(keyProbabilities)
     }
 
     companion object {

@@ -157,7 +157,10 @@ class SimpleKeyboardIME : InputMethodService(), OnKeyboardActionListener, Shared
     private var enterKeyType = IME_ACTION_NONE
     private var switchToLetters = false
     private var breakIterator: BreakIterator? = null
-    private val bopomofoInput = BopomofoInputHandler { keyboardView?.setComposition(it) }
+    private val bopomofoInput = BopomofoInputHandler(
+        showComposition = { keyboardView?.setComposition(it) },
+        setKeyProbabilities = { keyboardView?.setKeyProbabilities(it) },
+    )
 
     private lateinit var binding: KeyboardViewKeyboardBinding
 
