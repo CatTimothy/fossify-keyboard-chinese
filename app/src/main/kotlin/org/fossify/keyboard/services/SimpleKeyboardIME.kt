@@ -236,11 +236,14 @@ class SimpleKeyboardIME : InputMethodService(), OnKeyboardActionListener, Shared
 
     override fun onFinishInput() {
         chineseInput.finishComposing(currentInputConnection)
+        englishInput.saveHistory()
         super.onFinishInput()
     }
 
     private fun updateChineseInput() {
         englishInput.setLanguageActive(this, config.keyboardLanguage in ENGLISH_LANGUAGES)
+        englishInput.autocorrectEnabled = config.autocorrect
+        englishInput.predictionsEnabled = config.nextWordPredictions
         englishInput.isEnabledForField = inputTypeClass == TYPE_CLASS_TEXT && inputTypeClassVariation !in arrayOf(
             TYPE_TEXT_VARIATION_PASSWORD, TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, TYPE_TEXT_VARIATION_WEB_PASSWORD,
             TYPE_TEXT_VARIATION_URI, TYPE_TEXT_VARIATION_EMAIL_ADDRESS, TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS
@@ -318,6 +321,10 @@ class SimpleKeyboardIME : InputMethodService(), OnKeyboardActionListener, Shared
         }
 
         if (chineseInput.handleKey(code, inputConnection)) {
+            return
+        }
+
+        if (handleEnglishKey(code, inputConnection)) {
             return
         }
 
@@ -468,6 +475,26 @@ class SimpleKeyboardIME : InputMethodService(), OnKeyboardActionListener, Shared
                 }
             }
         }
+    }
+
+    /** Autocorrects the word before a typed separator and undoes that on backspace. */
+    private fun handleEnglishKey(code: Int, inputConnection: InputConnection): Boolean {
+        when {
+            code == MyKeyboard.KEYCODE_DELETE -> return englishInput.onDelete(inputConnection)
+            code > 0 && code.toChar() in EnglishInputHandler.SEPARATORS -> {
+                if (!englishInput.onSeparator(code.toChar().toString(), inputConnection)) {
+                    return false
+                }
+                if (keyboardMode != KEYBOARD_LETTERS && code == MyKeyboard.KEYCODE_SPACE) {
+                    switchToLetters = keyboardMode != KEYBOARD_SYMBOLS_ALT
+                }
+                updateShiftKeyState()
+                return true
+            }
+
+            code != MyKeyboard.KEYCODE_SHIFT -> englishInput.onOtherKey()
+        }
+        return false
     }
 
     private fun getCountToDelete(inputConnection: InputConnection): Int {

@@ -46,4 +46,25 @@ class EnglishWordsTest {
         val afterQ = real.nextLetterProbabilities("q")
         assertEquals('u', afterQ.maxByOrNull { it.value }?.key)
     }
+
+    @Test
+    fun correctsCommonTypos() {
+        assertEquals("the", real.corrections("teh").first())
+        assertEquals("hello", real.corrections("hrllo").first())
+        assertEquals("because", real.corrections("becuase").first())
+        assertEquals("The", real.corrections("Teh").first())
+        assertTrue(real.contains("hello"))
+        assertTrue(!real.contains("hrllo"))
+    }
+
+    @Test
+    fun learnsWhatFollowsAWord() {
+        val history = EnglishUserHistory()
+        history.addBigram("good", "morning")
+        history.addBigram("good", "morning")
+        history.addBigram("Good", "night")
+        assertEquals(listOf("morning", "night"), history.predict("good", 5))
+        val restored = EnglishUserHistory().apply { learnWord("Kitty") }
+        assertTrue(restored.isLearned("kitty"))
+    }
 }

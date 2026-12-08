@@ -39,6 +39,14 @@ class Config(context: Context) : BaseConfig(context) {
         get() = prefs.getBoolean(SHOW_KEY_BORDERS, true)
         set(showKeyBorders) = prefs.edit().putBoolean(SHOW_KEY_BORDERS, showKeyBorders).apply()
 
+    var autocorrect: Boolean
+        get() = prefs.getBoolean(AUTOCORRECT, true)
+        set(autocorrect) = prefs.edit().putBoolean(AUTOCORRECT, autocorrect).apply()
+
+    var nextWordPredictions: Boolean
+        get() = prefs.getBoolean(NEXT_WORD_PREDICTIONS, true)
+        set(nextWordPredictions) = prefs.edit().putBoolean(NEXT_WORD_PREDICTIONS, nextWordPredictions).apply()
+
     var lastExportedClipsFolder: String
         get() = prefs.getString(LAST_EXPORTED_CLIPS_FOLDER, "")!!
         set(lastExportedClipsFolder) = prefs.edit().putString(LAST_EXPORTED_CLIPS_FOLDER, lastExportedClipsFolder).apply()

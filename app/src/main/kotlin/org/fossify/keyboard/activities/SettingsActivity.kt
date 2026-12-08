@@ -58,6 +58,8 @@ class SettingsActivity : SimpleActivity() {
         setupSoundOnKeypress()
         setupShowPopupOnKeypress()
         setupShowKeyBorders()
+        setupAutocorrect()
+        setupNextWordPredictions()
         setupManageKeyboardLanguages()
         setupKeyboardLanguage()
         setupKeyboardHeightMultiplier()
@@ -177,6 +179,26 @@ class SettingsActivity : SimpleActivity() {
             settingsShowKeyBordersHolder.setOnClickListener {
                 settingsShowKeyBorders.toggle()
                 config.showKeyBorders = settingsShowKeyBorders.isChecked
+            }
+        }
+    }
+
+    private fun setupAutocorrect() {
+        binding.apply {
+            settingsAutocorrect.isChecked = config.autocorrect
+            settingsAutocorrectHolder.setOnClickListener {
+                settingsAutocorrect.toggle()
+                config.autocorrect = settingsAutocorrect.isChecked
+            }
+        }
+    }
+
+    private fun setupNextWordPredictions() {
+        binding.apply {
+            settingsNextWordPredictions.isChecked = config.nextWordPredictions
+            settingsNextWordPredictionsHolder.setOnClickListener {
+                settingsNextWordPredictions.toggle()
+                config.nextWordPredictions = settingsNextWordPredictions.isChecked
             }
         }
     }
