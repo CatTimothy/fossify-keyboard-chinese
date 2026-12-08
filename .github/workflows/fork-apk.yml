@@ -1,0 +1,100 @@
+name: Fork APK
+
+# Builds and tests this fork only when a v* release tag is pushed, then publishes a release with a release APK and a debug
+# APK, both signed with the release key.
+# Never runs in FossifyOrg repositories.
+
+on:
+  push:
+    tags: ["v*"]
+
+concurrency:
+  group: fork-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    if: github.repository_owner != 'FossifyOrg'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6
+        with:
+          java-version: 17
+          distribution: "temurin"
+          cache: gradle
+
+      - name: Set version
+        id: version
+        run: |
+          echo "name=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Run unit tests
+        run: ./gradlew :app:testFossDebugUnitTest
+
+      - name: Decode signing keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+          KEYSTORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+        run: |
+          if [[ -z "$KEYSTORE_BASE64" ]]; then
+            echo "::error::Signing secrets are missing, see the repository's Actions secrets."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+          {
+            echo "SIGNING_STORE_FILE=$RUNNER_TEMP/release.jks"
+            echo "SIGNING_KEY_ALIAS=$KEY_ALIAS"
+            echo "SIGNING_KEY_PASSWORD=$KEY_PASSWORD"
+            echo "SIGNING_STORE_PASSWORD=$KEYSTORE_PASSWORD"
+          } >> "$GITHUB_ENV"
+
+      - name: Build release and debug APKs
+        run: ./gradlew -PVERSION_NAME="${{ steps.version.outputs.name }}" :app:assembleFossRelease :app:assembleFossDebug
+
+      - name: Sign debug APK with the release key
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          for apk in app/build/outputs/apk/foss/debug/*-debug.apk; do
+            "$APKSIGNER" sign \
+              --ks "$SIGNING_STORE_FILE" \
+              --ks-key-alias "$SIGNING_KEY_ALIAS" \
+              --ks-pass env:SIGNING_STORE_PASSWORD \
+              --key-pass env:SIGNING_KEY_PASSWORD \
+              "$apk"
+            "$APKSIGNER" verify "$apk"
+          done
+
+      - name: Remove keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"
+
+      - name: Rename APKs
+        id: apk
+        run: |
+          APK="fossify-keyboard-bopomofo-${{ steps.version.outputs.name }}.apk"
+          DEBUG_APK="fossify-keyboard-bopomofo-${{ steps.version.outputs.name }}-debug.apk"
+          mv app/build/outputs/apk/foss/release/*-release.apk "$APK"
+          mv app/build/outputs/apk/foss/debug/*-debug.apk "$DEBUG_APK"
+          echo "path=$APK" >> "$GITHUB_OUTPUT"
+          echo "debug_path=$DEBUG_APK" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: fossify-keyboard-bopomofo-${{ steps.version.outputs.name }}
+          path: |
+            ${{ steps.apk.outputs.path }}
+            ${{ steps.apk.outputs.debug_path }}
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "${{ steps.apk.outputs.path }}" "${{ steps.apk.outputs.debug_path }}" \
+            --title "$GITHUB_REF_NAME" \
+            --generate-notes

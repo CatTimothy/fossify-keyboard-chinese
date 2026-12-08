@@ -1,5 +1,24 @@
 # Fossify Keyboard
 
+> [!NOTE]
+> 本專案是 [Fossify Keyboard](https://github.com/FossifyOrg/Keyboard) 的中文輸入分支。下方商店連結為原版，不含以下功能；
+> 請到本專案的 [Releases](https://github.com/CatTimothy/fossify-keyboard-chinese/releases) 下載 APK。
+
+## 本分支的特色
+
+與原版 Fossify Keyboard 相比，本分支新增：
+
+- **⌨️ 注音輸入與選字：** 新增「中文（繁體）注音」鍵盤配置，以 Kotlin 移植 [McBopomofo（小麥注音）](https://github.com/openvanilla/McBopomofo) 的詞庫與 Gramambular 語句組字引擎，自動選出最可能的整句，並可點選候選字詞修正。
+- **🔤 類 Gboard 候選列：** 鍵盤上方上排顯示注音、下排顯示組字結果（粗體）與候選字；組字不會寫入輸入框，點選整句或候選字才送出，不會自動上字。
+- **🔗 聯想詞：** 送出文字後提示可能接續的詞語。
+- **🔁 連續輸入注音：** 可直接連打如「ㄨㄨ」，無法接在目前音節後的符號會自動開始新音節。
+- **⌫ 逐一刪除注音：** 退格鍵一次只刪一個注音符號，已組好的音節也會拆回注音繼續修改。
+- **🎯 預測與動態判定區：** 依注音音節與英文單字預測下一個按鍵，擴大可能按鍵的觸控判定範圍以減少誤觸；英文鍵盤另有單字建議（字表來自 FrequencyWords，CC BY-SA 4.0）。Debug 版會在鍵盤上顯示預測機率。
+- **📦 簽章 APK：** 推送 `v*` 版本標籤時，CI 會執行測試並發布以正式金鑰簽章的 release 與 debug APK。
+
+所有轉換與預測皆在本機離線完成，不需網路權限。
+
+
 <img alt="Logo" src="graphics/icon.webp" width="120" />
 
 <a href="https://play.google.com/store/apps/details?id=org.fossify.keyboard"><img alt='Get it on Google Play' src='https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png' height=80/></a> <a href="https://f-droid.org/packages/org.fossify.keyboard/"><img src="https://fdroid.gitlab.io/artwork/badge/get-it-on-en.svg" alt="Get it on F-Droid" height=80/></a> <a href="https://apt.izzysoft.de/fdroid/index/apk/org.fossify.keyboard"><img src="https://gitlab.com/IzzyOnDroid/repo/-/raw/master/assets/IzzyOnDroid.png" alt="Get it on IzzyOnDroid" height=80/></a>
