@@ -129,7 +129,7 @@ android {
         )
     }
 
-    namespace = project.property("APP_ID").toString()
+    namespace = project.property("NAMESPACE_ID").toString()
 
     lint {
         checkReleaseBuilds = false
