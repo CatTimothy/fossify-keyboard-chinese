@@ -1,0 +1,174 @@
+name: Update Bopomofo Lexicon
+
+# Rebuilds the Bopomofo lexicon from McBopomofo every week. McBopomofo's build runs in a job
+# without any token, and only its output files are passed on. They are then validated by
+# scripts in this repository and tested before a pull request is opened and merged.
+# Never runs in FossifyOrg repositories.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 3 * * 1" # Runs weekly on Monday
+
+concurrency:
+  group: update-bopomofo-lexicon
+  cancel-in-progress: false
+
+permissions: {}
+
+env:
+  ASSETS_DIR: app/src/main/assets/language/chinese/zh-Hant-TW
+  MCBOPOMOFO_REPO: https://github.com/openvanilla/McBopomofo.git
+
+jobs:
+  check:
+    if: github.repository_owner != 'FossifyOrg'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      commit: ${{ steps.upstream.outputs.commit }}
+      changed: ${{ steps.upstream.outputs.changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check McBopomofo for a new commit
+        id: upstream
+        run: |
+          latest=$(git ls-remote "$MCBOPOMOFO_REPO" refs/heads/master | cut -f1)
+          if ! [[ "$latest" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Could not read McBopomofo's master commit"
+            exit 1
+          fi
+          current=$(grep -oE '[0-9a-f]{40}' "$ASSETS_DIR/SOURCE")
+          echo "commit=$latest" >> "$GITHUB_OUTPUT"
+          if [ "$latest" != "$current" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "McBopomofo moved from $current to $latest"
+          else
+            echo "Lexicon is up to date with $current"
+          fi
+
+  build:
+    needs: check
+    if: needs.check.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    permissions: {} # McBopomofo's code runs here: no token and no secrets
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: openvanilla/McBopomofo
+          ref: ${{ needs.check.outputs.commit }}
+          path: mcbopomofo
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.x"
+
+      - name: Build the lexicon
+        env:
+          COMMIT: ${{ needs.check.outputs.commit }}
+        run: |
+          make -C mcbopomofo/Source/Data data.txt
+          python3 -I scripts/language/chinese/zh-Hant-TW/build_lexicon.py mcbopomofo/Source/Data/data.txt "$COMMIT"
+          mkdir -p "$RUNNER_TEMP/out/bopomofo"
+          cp "$ASSETS_DIR/SOURCE" "$ASSETS_DIR/associated.txt" "$RUNNER_TEMP/out/"
+          cp "$ASSETS_DIR/bopomofo/lexicon.txt" "$ASSETS_DIR/bopomofo/syllables.txt" "$RUNNER_TEMP/out/bopomofo/"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bopomofo-assets
+          path: ${{ runner.temp }}/out
+          retention-days: 7
+          if-no-files-found: error
+
+  update:
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bopomofo-assets
+          path: ${{ runner.temp }}/new
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.x"
+
+      - name: Validate the new assets
+        env:
+          COMMIT: ${{ needs.check.outputs.commit }}
+        run: |
+          new="$RUNNER_TEMP/new"
+          # Only the expected regular files, nothing else
+          expected=$'SOURCE\nassociated.txt\nbopomofo/lexicon.txt\nbopomofo/syllables.txt'
+          actual=$(cd "$new" && find . -mindepth 1 \( -type f -o -type l \) -printf '%P\n' | LC_ALL=C sort)
+          if [ "$actual" != "$expected" ] || [ -n "$(find "$new" -type l)" ]; then
+            echo "::error::Unexpected files in the build output:"; echo "$actual"; exit 1
+          fi
+          grep -qx "Generated from McBopomofo commit $COMMIT by scripts/language/chinese/zh-Hant-TW/build_lexicon.py" "$new/SOURCE" \
+            || { echo "::error::SOURCE does not name commit $COMMIT"; exit 1; }
+          python3 -I scripts/language/chinese/zh-Hant-TW/validate_assets.py "$new" --baseline "$ASSETS_DIR"
+
+      - name: Copy the new assets
+        run: |
+          new="$RUNNER_TEMP/new"
+          cp "$new/SOURCE" "$new/associated.txt" "$ASSETS_DIR/"
+          cp "$new/bopomofo/lexicon.txt" "$new/bopomofo/syllables.txt" "$ASSETS_DIR/bopomofo/"
+          changed=$(git status --porcelain --untracked-files=all | cut -c4- | LC_ALL=C sort)
+          allowed=$(printf '%s\n' "$ASSETS_DIR/SOURCE" "$ASSETS_DIR/associated.txt" \
+            "$ASSETS_DIR/bopomofo/lexicon.txt" "$ASSETS_DIR/bopomofo/syllables.txt" | LC_ALL=C sort)
+          unexpected=$(grep -vxF -f <(echo "$allowed") <<< "$changed" || true)
+          if [ -n "$unexpected" ]; then
+            echo "::error::Files outside the lexicon changed:"; echo "$unexpected"; exit 1
+          fi
+          git diff --stat
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+
+      - name: Run unit tests
+        run: ./gradlew testFossDebugUnitTest
+
+      - name: Open a pull request
+        id: cpr
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
+        with:
+          branch: bot/update-bopomofo-lexicon
+          delete-branch: true
+          add-paths: ${{ env.ASSETS_DIR }}
+          commit-message: "chore: update Bopomofo lexicon to McBopomofo ${{ needs.check.outputs.commit }}"
+          title: "chore: update Bopomofo lexicon from McBopomofo"
+          body: |
+            Regenerates the Bopomofo lexicon, syllables and associated phrases from
+            [McBopomofo@${{ needs.check.outputs.commit }}](https://github.com/openvanilla/McBopomofo/commit/${{ needs.check.outputs.commit }})
+            with `scripts/language/chinese/zh-Hant-TW/build_lexicon.py`.
+
+            The build ran without a token. Its output passed `validate_assets.py` and the unit tests.
+
+      - name: Merge the pull request
+        if: steps.cpr.outputs.pull-request-number
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ steps.cpr.outputs.pull-request-number }}
+        # Without required status checks there is nothing to wait for, so merge right away
+        run: |
+          gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --auto --squash --delete-branch \
+            || gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --squash --delete-branch
