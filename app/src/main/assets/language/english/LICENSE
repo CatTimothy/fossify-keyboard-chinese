@@ -1,0 +1,9 @@
+The English word list (words.txt) is derived from FrequencyWords by Hermit Dave:
+https://github.com/hermitdave/FrequencyWords
+
+The word frequencies are generated from OpenSubtitles 2018 (http://www.opensubtitles.org/)
+and are licensed under the Creative Commons Attribution-ShareAlike 4.0 International
+license (CC BY-SA 4.0): https://creativecommons.org/licenses/by-sa/4.0/
+
+words.txt keeps the 30,000 most frequent plain words of en_50k.txt; see
+scripts/english/build_words.py.

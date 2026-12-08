@@ -19,8 +19,11 @@ import android.text.InputType.TYPE_CLASS_TEXT
 import android.text.InputType.TYPE_MASK_CLASS
 import android.text.InputType.TYPE_MASK_VARIATION
 import android.text.InputType.TYPE_NULL
+import android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
 import android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+import android.text.InputType.TYPE_TEXT_VARIATION_URI
 import android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+import android.text.InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS
 import android.text.InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
 import android.text.TextUtils
 import android.util.Size
@@ -76,6 +79,7 @@ import org.fossify.keyboard.extensions.getKeyboardLanguageText
 import org.fossify.keyboard.extensions.getSelectedLanguagesSorted
 import org.fossify.keyboard.extensions.getStrokeColor
 import org.fossify.keyboard.extensions.safeStorageContext
+import org.fossify.keyboard.helpers.ENGLISH_LANGUAGES
 import org.fossify.keyboard.helpers.HEIGHT_PERCENTAGE
 import org.fossify.keyboard.helpers.KEYBOARD_LANGUAGE
 import org.fossify.keyboard.helpers.LANGUAGE_ARABIC
@@ -128,6 +132,8 @@ import org.fossify.keyboard.helpers.ShiftState
 import org.fossify.keyboard.helpers.VOICE_INPUT_METHOD
 import org.fossify.keyboard.helpers.cachedVNTelexData
 import org.fossify.keyboard.inputmethods.chinese.bopomofo.BopomofoInputHandler
+import org.fossify.keyboard.inputmethods.chinese.core.ChineseComposition
+import org.fossify.keyboard.inputmethods.english.EnglishInputHandler
 import org.fossify.keyboard.interfaces.OnKeyboardActionListener
 import org.fossify.keyboard.views.MyKeyboardView
 import java.io.ByteArrayOutputStream
@@ -159,6 +165,10 @@ class SimpleKeyboardIME : InputMethodService(), OnKeyboardActionListener, Shared
     private var breakIterator: BreakIterator? = null
     private val bopomofoInput = BopomofoInputHandler(
         showComposition = { keyboardView?.setComposition(it) },
+        setKeyProbabilities = { keyboardView?.setKeyProbabilities(it) },
+    )
+    private val englishInput = EnglishInputHandler(
+        showSuggestions = { keyboardView?.setComposition(ChineseComposition(candidates = it)) },
         setKeyProbabilities = { keyboardView?.setKeyProbabilities(it) },
     )
 
@@ -218,6 +228,12 @@ class SimpleKeyboardIME : InputMethodService(), OnKeyboardActionListener, Shared
     }
 
     private fun updateBopomofoInput() {
+        englishInput.setLanguageActive(this, config.keyboardLanguage in ENGLISH_LANGUAGES)
+        englishInput.isEnabledForField = inputTypeClass == TYPE_CLASS_TEXT && inputTypeClassVariation !in arrayOf(
+            TYPE_TEXT_VARIATION_PASSWORD, TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, TYPE_TEXT_VARIATION_WEB_PASSWORD,
+            TYPE_TEXT_VARIATION_URI, TYPE_TEXT_VARIATION_EMAIL_ADDRESS, TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS
+        )
+
         val isBopomofo = config.keyboardLanguage == LANGUAGE_CHINESE_TRADITIONAL_BOPOMOFO
         if (!isBopomofo) {
             // Keep what was typed when switching to another language.
@@ -500,7 +516,11 @@ class SimpleKeyboardIME : InputMethodService(), OnKeyboardActionListener, Shared
     }
 
     override fun onCandidateSelected(candidate: String) {
-        bopomofoInput.selectCandidate(candidate, currentInputConnection)
+        if (config.keyboardLanguage == LANGUAGE_CHINESE_TRADITIONAL_BOPOMOFO) {
+            bopomofoInput.selectCandidate(candidate, currentInputConnection)
+        } else {
+            englishInput.selectSuggestion(candidate, currentInputConnection)
+        }
     }
 
     override fun changeInputMethod(id: String, subtype: InputMethodSubtype) {
@@ -539,6 +559,7 @@ class SimpleKeyboardIME : InputMethodService(), OnKeyboardActionListener, Shared
     override fun onUpdateSelection(oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int, candidatesStart: Int, candidatesEnd: Int) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         bopomofoInput.onSelectionChanged(oldSelStart, newSelStart, newSelEnd)
+        englishInput.update(currentInputConnection, hasSelection = newSelStart != newSelEnd)
         if (newSelStart == newSelEnd) {
             keyboardView?.closeClipboardManager()
         }
