@@ -1,0 +1,301 @@
+name: Update Language Assets
+
+# Rebuilds the language assets from their upstream sources every week and opens one pull
+# request per language, which is merged once the assets are validated and the tests pass.
+#
+# - Chinese (zh-Hant-TW): the Bopomofo lexicon from McBopomofo. McBopomofo's build runs in a
+#   job without any token, and only its output files are passed on. They are then validated by
+#   scripts in this repository and tested before a pull request is opened and merged.
+# - English: the word list from FrequencyWords. Only a data file is downloaded (no upstream
+#   code runs); it is turned into words.txt by build_words.py, validated and tested.
+#
+# Never runs in FossifyOrg repositories.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 3 * * 1" # Runs weekly on Monday
+
+concurrency:
+  group: update-language-assets
+  cancel-in-progress: false
+
+permissions: {}
+
+env:
+  CHINESE_DIR: app/src/main/assets/language/chinese/zh-Hant-TW
+  ENGLISH_DIR: app/src/main/assets/language/english
+  MCBOPOMOFO_REPO: https://github.com/openvanilla/McBopomofo.git
+  FREQUENCYWORDS_REPO: https://github.com/hermitdave/FrequencyWords.git
+
+jobs:
+  check:
+    if: github.repository_owner != 'FossifyOrg'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      chinese-commit: ${{ steps.chinese.outputs.commit }}
+      chinese-changed: ${{ steps.chinese.outputs.changed }}
+      english-commit: ${{ steps.english.outputs.commit }}
+      english-changed: ${{ steps.english.outputs.changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check McBopomofo for a new commit
+        id: chinese
+        run: |
+          latest=$(git ls-remote "$MCBOPOMOFO_REPO" refs/heads/master | cut -f1)
+          if ! [[ "$latest" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Could not read McBopomofo's master commit"
+            exit 1
+          fi
+          current=$(grep -oE '[0-9a-f]{40}' "$CHINESE_DIR/SOURCE")
+          echo "commit=$latest" >> "$GITHUB_OUTPUT"
+          if [ "$latest" != "$current" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "McBopomofo moved from $current to $latest"
+          else
+            echo "Bopomofo lexicon is up to date with $current"
+          fi
+
+      - name: Check FrequencyWords for a new commit
+        id: english
+        run: |
+          latest=$(git ls-remote "$FREQUENCYWORDS_REPO" refs/heads/master | cut -f1)
+          if ! [[ "$latest" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Could not read FrequencyWords' master commit"
+            exit 1
+          fi
+          current=$(grep -oE '[0-9a-f]{40}' "$ENGLISH_DIR/SOURCE")
+          echo "commit=$latest" >> "$GITHUB_OUTPUT"
+          if [ "$latest" != "$current" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "FrequencyWords moved from $current to $latest"
+          else
+            echo "English words are up to date with $current"
+          fi
+
+  build-chinese:
+    needs: check
+    if: needs.check.outputs.chinese-changed == 'true'
+    runs-on: ubuntu-latest
+    permissions: {} # McBopomofo's code runs here: no token and no secrets
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: openvanilla/McBopomofo
+          ref: ${{ needs.check.outputs.chinese-commit }}
+          path: mcbopomofo
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.x"
+
+      - name: Build the lexicon
+        env:
+          COMMIT: ${{ needs.check.outputs.chinese-commit }}
+        run: |
+          make -C mcbopomofo/Source/Data data.txt
+          python3 -I scripts/language/chinese/zh-Hant-TW/build_lexicon.py mcbopomofo/Source/Data/data.txt "$COMMIT"
+          mkdir -p "$RUNNER_TEMP/out/bopomofo"
+          cp "$CHINESE_DIR/SOURCE" "$CHINESE_DIR/associated.txt" "$RUNNER_TEMP/out/"
+          cp "$CHINESE_DIR/bopomofo/lexicon.txt" "$CHINESE_DIR/bopomofo/syllables.txt" "$RUNNER_TEMP/out/bopomofo/"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bopomofo-assets
+          path: ${{ runner.temp }}/out
+          retention-days: 7
+          if-no-files-found: error
+
+  update-chinese:
+    needs: [check, build-chinese]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bopomofo-assets
+          path: ${{ runner.temp }}/new
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.x"
+
+      - name: Validate the new assets
+        env:
+          COMMIT: ${{ needs.check.outputs.chinese-commit }}
+        run: |
+          new="$RUNNER_TEMP/new"
+          # Only the expected regular files, nothing else
+          expected=$'SOURCE\nassociated.txt\nbopomofo/lexicon.txt\nbopomofo/syllables.txt'
+          actual=$(cd "$new" && find . -mindepth 1 \( -type f -o -type l \) -printf '%P\n' | LC_ALL=C sort)
+          if [ "$actual" != "$expected" ] || [ -n "$(find "$new" -type l)" ]; then
+            echo "::error::Unexpected files in the build output:"; echo "$actual"; exit 1
+          fi
+          grep -qx "Generated from McBopomofo commit $COMMIT by scripts/language/chinese/zh-Hant-TW/build_lexicon.py" "$new/SOURCE" \
+            || { echo "::error::SOURCE does not name commit $COMMIT"; exit 1; }
+          python3 -I scripts/language/chinese/zh-Hant-TW/validate_assets.py "$new" --baseline "$CHINESE_DIR"
+
+      - name: Copy the new assets
+        run: |
+          new="$RUNNER_TEMP/new"
+          cp "$new/SOURCE" "$new/associated.txt" "$CHINESE_DIR/"
+          cp "$new/bopomofo/lexicon.txt" "$new/bopomofo/syllables.txt" "$CHINESE_DIR/bopomofo/"
+          changed=$(git status --porcelain --untracked-files=all | cut -c4- | LC_ALL=C sort)
+          allowed=$(printf '%s\n' "$CHINESE_DIR/SOURCE" "$CHINESE_DIR/associated.txt" \
+            "$CHINESE_DIR/bopomofo/lexicon.txt" "$CHINESE_DIR/bopomofo/syllables.txt" | LC_ALL=C sort)
+          unexpected=$(grep -vxF -f <(echo "$allowed") <<< "$changed" || true)
+          if [ -n "$unexpected" ]; then
+            echo "::error::Files outside the lexicon changed:"; echo "$unexpected"; exit 1
+          fi
+          git diff --stat
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+
+      - name: Run unit tests
+        run: ./gradlew testFossDebugUnitTest
+
+      - name: Open a pull request
+        id: cpr
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
+        with:
+          branch: bot/update-bopomofo-lexicon
+          delete-branch: true
+          add-paths: ${{ env.CHINESE_DIR }}
+          commit-message: "chore: update Bopomofo lexicon to McBopomofo ${{ needs.check.outputs.chinese-commit }}"
+          title: "chore: update Bopomofo lexicon from McBopomofo"
+          body: |
+            Regenerates the Bopomofo lexicon, syllables and associated phrases from
+            [McBopomofo@${{ needs.check.outputs.chinese-commit }}](https://github.com/openvanilla/McBopomofo/commit/${{ needs.check.outputs.chinese-commit }})
+            with `scripts/language/chinese/zh-Hant-TW/build_lexicon.py`.
+
+            The build ran without a token. Its output passed `validate_assets.py` and the unit tests.
+
+      - name: Merge the pull request
+        if: steps.cpr.outputs.pull-request-number
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ steps.cpr.outputs.pull-request-number }}
+        # Without required status checks there is nothing to wait for, so merge right away
+        run: |
+          gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --auto --squash --delete-branch \
+            || gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --squash --delete-branch
+
+  update-english:
+    needs: check
+    if: needs.check.outputs.english-changed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.x"
+
+      - name: Download en_50k.txt
+        env:
+          COMMIT: ${{ needs.check.outputs.english-commit }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/frequencywords"
+          curl --fail --silent --show-error --location --proto '=https' --max-filesize 10000000 \
+            --output "$RUNNER_TEMP/frequencywords/en_50k.txt" \
+            "https://raw.githubusercontent.com/hermitdave/FrequencyWords/$COMMIT/content/2018/en/en_50k.txt"
+
+      - name: Build and validate the word list
+        env:
+          COMMIT: ${{ needs.check.outputs.english-commit }}
+        run: |
+          python3 -I scripts/language/english/build_words.py "$RUNNER_TEMP/frequencywords/en_50k.txt" "$COMMIT"
+          grep -qx "Generated from FrequencyWords commit $COMMIT (content/2018/en/en_50k.txt) by scripts/language/english/build_words.py" "$ENGLISH_DIR/SOURCE" \
+            || { echo "::error::SOURCE does not name commit $COMMIT"; exit 1; }
+          python3 -I - "$ENGLISH_DIR/words.txt" <<'EOF'
+          import re, sys
+          line_re = re.compile(r"(?:[a-z]+(?:'[a-z]+)?|I(?:'[a-z]+)?) [1-9][0-9]*")
+          lines = open(sys.argv[1], encoding="utf-8").read().split("\n")
+          if lines[-1] != "":
+              sys.exit("words.txt does not end with a newline")
+          lines = lines[:-1]
+          bad = [l for l in lines if not line_re.fullmatch(l)]
+          if bad:
+              sys.exit(f"{len(bad)} malformed lines, e.g. {bad[:5]}")
+          words = [l.split(" ")[0] for l in lines]
+          if len(set(words)) != len(words):
+              sys.exit("Duplicate words")
+          if words != sorted(words, key=str.lower):
+              sys.exit("Words are not sorted")
+          if not 20000 <= len(words) <= 30000:
+              sys.exit(f"Unexpected word count {len(words)}")
+          missing = {"the", "and", "you", "I", "is", "of"} - set(words)
+          if missing:
+              sys.exit(f"Common words missing: {sorted(missing)}")
+          print(f"{len(words)} words look valid")
+          EOF
+
+      - name: Check the changed files
+        run: |
+          changed=$(git status --porcelain --untracked-files=all | cut -c4- | LC_ALL=C sort)
+          allowed=$(printf '%s\n' "$ENGLISH_DIR/SOURCE" "$ENGLISH_DIR/words.txt" | LC_ALL=C sort)
+          unexpected=$(grep -vxF -f <(echo "$allowed") <<< "$changed" || true)
+          if [ -n "$unexpected" ]; then
+            echo "::error::Files outside the word list changed:"; echo "$unexpected"; exit 1
+          fi
+          git diff --stat
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+
+      - name: Run unit tests
+        run: ./gradlew testFossDebugUnitTest
+
+      - name: Open a pull request
+        id: cpr
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
+        with:
+          branch: bot/update-english-words
+          delete-branch: true
+          add-paths: ${{ env.ENGLISH_DIR }}
+          commit-message: "chore: update English words to FrequencyWords ${{ needs.check.outputs.english-commit }}"
+          title: "chore: update English words from FrequencyWords"
+          body: |
+            Regenerates the English word list from `content/2018/en/en_50k.txt` of
+            [FrequencyWords@${{ needs.check.outputs.english-commit }}](https://github.com/hermitdave/FrequencyWords/commit/${{ needs.check.outputs.english-commit }})
+            with `scripts/language/english/build_words.py`.
+
+            Only the data file was downloaded; no upstream code ran. The output was validated and passed the unit tests.
+
+      - name: Merge the pull request
+        if: steps.cpr.outputs.pull-request-number
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ steps.cpr.outputs.pull-request-number }}
+        # Without required status checks there is nothing to wait for, so merge right away
+        run: |
+          gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --auto --squash --delete-branch \
+            || gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --squash --delete-branch

@@ -30,7 +30,13 @@ jobs:
       - name: Set version
         id: version
         run: |
-          echo "name=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          name="${GITHUB_REF_NAME#v}"
+          expected=$(sed -n 's/^VERSION_NAME=//p' gradle.properties)
+          if [ "$name" != "$expected" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match VERSION_NAME=$expected in gradle.properties"
+            exit 1
+          fi
+          echo "name=$name" >> "$GITHUB_OUTPUT"
 
       - name: Run unit tests
         run: ./gradlew :app:testFossDebugUnitTest
@@ -55,7 +61,7 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: Build release and debug APKs
-        run: ./gradlew -PVERSION_NAME="${{ steps.version.outputs.name }}" :app:assembleFossRelease :app:assembleFossDebug
+        run: ./gradlew :app:assembleFossRelease :app:assembleFossDebug
 
       - name: Sign debug APK with the release key
         run: |
@@ -77,8 +83,8 @@ jobs:
       - name: Rename APKs
         id: apk
         run: |
-          APK="fossify-keyboard-bopomofo-${{ steps.version.outputs.name }}.apk"
-          DEBUG_APK="fossify-keyboard-bopomofo-${{ steps.version.outputs.name }}-debug.apk"
+          APK="kitty-keyboard-${{ steps.version.outputs.name }}.apk"
+          DEBUG_APK="kitty-keyboard-${{ steps.version.outputs.name }}-debug.apk"
           mv app/build/outputs/apk/foss/release/*-release.apk "$APK"
           mv app/build/outputs/apk/foss/debug/*-debug.apk "$DEBUG_APK"
           echo "path=$APK" >> "$GITHUB_OUTPUT"
@@ -86,7 +92,7 @@ jobs:
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: fossify-keyboard-bopomofo-${{ steps.version.outputs.name }}
+          name: kitty-keyboard-${{ steps.version.outputs.name }}
           path: |
             ${{ steps.apk.outputs.path }}
             ${{ steps.apk.outputs.debug_path }}
