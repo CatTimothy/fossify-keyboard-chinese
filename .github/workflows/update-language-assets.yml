@@ -6,6 +6,9 @@ name: Update Language Assets
 # - Chinese (zh-Hant-TW): the Bopomofo lexicon from McBopomofo. McBopomofo's build runs in a
 #   job without any token, and only its output files are passed on. They are then validated by
 #   scripts in this repository and tested before a pull request is opened and merged.
+# - Chinese (Rime): the Pinyin, Jyutping, Cangjie and stroke lexicons from Rime's dictionaries.
+#   Only data is cloned; build_rime.py runs in a job without any token, with OpenCC pinned by hash
+#   in scripts/language/chinese/requirements.txt. Its output is validated and tested as above.
 # - English: the word list from FrequencyWords. Only a data file is downloaded (no upstream
 #   code runs); it is turned into words.txt by build_words.py, validated and tested.
 #
@@ -27,6 +30,8 @@ env:
   ENGLISH_DIR: app/src/main/assets/language/english
   MCBOPOMOFO_REPO: https://github.com/openvanilla/McBopomofo.git
   FREQUENCYWORDS_REPO: https://github.com/hermitdave/FrequencyWords.git
+  RIME_DIR: app/src/main/assets/language/chinese
+  RIME_REPOS: rime-luna-pinyin rime-essay rime-cantonese rime-cangjie rime-stroke
 
 jobs:
   check:
@@ -39,6 +44,12 @@ jobs:
       chinese-changed: ${{ steps.chinese.outputs.changed }}
       english-commit: ${{ steps.english.outputs.commit }}
       english-changed: ${{ steps.english.outputs.changed }}
+      rime-changed: ${{ steps.rime.outputs.changed }}
+      rime-luna-pinyin: ${{ steps.rime.outputs.rime-luna-pinyin }}
+      rime-essay: ${{ steps.rime.outputs.rime-essay }}
+      rime-cantonese: ${{ steps.rime.outputs.rime-cantonese }}
+      rime-cangjie: ${{ steps.rime.outputs.rime-cangjie }}
+      rime-stroke: ${{ steps.rime.outputs.rime-stroke }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -78,6 +89,27 @@ jobs:
             echo "English words are up to date with $current"
           fi
 
+      - name: Check Rime's dictionaries for new commits
+        id: rime
+        run: |
+          for repo in $RIME_REPOS; do
+            latest=$(git ls-remote "https://github.com/rime/$repo.git" HEAD | cut -f1)
+            if ! [[ "$latest" =~ ^[0-9a-f]{40}$ ]]; then
+              echo "::error::Could not read the commit of $repo"
+              exit 1
+            fi
+            echo "$repo=$latest" >> "$GITHUB_OUTPUT"
+            # Every SOURCE that names the repository must name its latest commit.
+            current=$(grep -rhoE "Generated from $repo commit [0-9a-f]{40}" "$RIME_DIR" --include=SOURCE \
+              | grep -oE '[0-9a-f]{40}' | sort -u)
+            if [ "$current" != "$latest" ]; then
+              echo "changed=true" >> "$GITHUB_OUTPUT"
+              echo "$repo moved from ${current:-nothing} to $latest"
+            else
+              echo "$repo is up to date with $current"
+            fi
+          done
+
   build-chinese:
     needs: check
     if: needs.check.outputs.chinese-changed == 'true'
@@ -115,6 +147,159 @@ jobs:
           path: ${{ runner.temp }}/out
           retention-days: 7
           if-no-files-found: error
+
+  build-rime:
+    needs: check
+    if: needs.check.outputs.rime-changed == 'true'
+    runs-on: ubuntu-latest
+    permissions: {} # build_rime.py and OpenCC run here: no token and no secrets
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: rime/rime-luna-pinyin
+          ref: ${{ needs.check.outputs.rime-luna-pinyin }}
+          path: rime/rime-luna-pinyin
+          persist-credentials: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: rime/rime-essay
+          ref: ${{ needs.check.outputs.rime-essay }}
+          path: rime/rime-essay
+          persist-credentials: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: rime/rime-cantonese
+          ref: ${{ needs.check.outputs.rime-cantonese }}
+          path: rime/rime-cantonese
+          persist-credentials: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: rime/rime-cangjie
+          ref: ${{ needs.check.outputs.rime-cangjie }}
+          path: rime/rime-cangjie
+          persist-credentials: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: rime/rime-stroke
+          ref: ${{ needs.check.outputs.rime-stroke }}
+          path: rime/rime-stroke
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12" # requirements.txt pins the hash of OpenCC's cp312 wheel
+
+      - name: Build the lexicons
+        run: |
+          python3 -m pip install --require-hashes --only-binary=:all: -r scripts/language/chinese/requirements.txt
+          python3 -I scripts/language/chinese/build_rime.py rime
+          mkdir -p "$RUNNER_TEMP/out"
+          # Everything build_rime.py writes, except the zh-Hant-TW Bopomofo files it leaves alone.
+          (cd "$RIME_DIR" && find zh-Hans zh-Hant-HK zh-Hant-TW/pinyin zh-Hant-TW/cangjie zh-Hant-TW/stroke \
+            -type f ! -name LICENSE -exec cp --parents {} "$RUNNER_TEMP/out/" \;)
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rime-assets
+          path: ${{ runner.temp }}/out
+          retention-days: 7
+          if-no-files-found: error
+
+  update-rime:
+    needs: [check, build-rime]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: rime-assets
+          path: ${{ runner.temp }}/new
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.x"
+
+      - name: Validate the new assets
+        env:
+          LUNA: ${{ needs.check.outputs.rime-luna-pinyin }}
+          ESSAY: ${{ needs.check.outputs.rime-essay }}
+          CANTONESE: ${{ needs.check.outputs.rime-cantonese }}
+          CANGJIE: ${{ needs.check.outputs.rime-cangjie }}
+          STROKE: ${{ needs.check.outputs.rime-stroke }}
+        run: |
+          python3 -I scripts/language/chinese/validate_rime_assets.py "$RUNNER_TEMP/new" --baseline "$RIME_DIR" \
+            --rime-luna-pinyin "$LUNA" --rime-essay "$ESSAY" --rime-cantonese "$CANTONESE" \
+            --rime-cangjie "$CANGJIE" --rime-stroke "$STROKE"
+
+      - name: Copy the new assets
+        run: |
+          cp -r "$RUNNER_TEMP/new/." "$RIME_DIR/"
+          changed=$(git status --porcelain --untracked-files=all | cut -c4- | LC_ALL=C sort)
+          allowed=$(cd "$RUNNER_TEMP/new" && find . -type f -printf "$RIME_DIR/%P\n" | LC_ALL=C sort)
+          unexpected=$(grep -vxF -f <(echo "$allowed") <<< "$changed" || true)
+          if [ -n "$unexpected" ]; then
+            echo "::error::Files outside the Rime lexicons changed:"; echo "$unexpected"; exit 1
+          fi
+          git diff --stat
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+
+      - name: Run unit tests
+        run: ./gradlew testFossDebugUnitTest
+
+      - name: Open a pull request
+        id: cpr
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
+        with:
+          branch: bot/update-rime-lexicons
+          delete-branch: true
+          add-paths: |
+            ${{ env.RIME_DIR }}/zh-Hans
+            ${{ env.RIME_DIR }}/zh-Hant-HK
+            ${{ env.RIME_DIR }}/zh-Hant-TW/pinyin
+            ${{ env.RIME_DIR }}/zh-Hant-TW/cangjie
+            ${{ env.RIME_DIR }}/zh-Hant-TW/stroke
+          commit-message: "chore: update Pinyin, Jyutping, Cangjie and stroke lexicons from Rime"
+          title: "chore: update Pinyin, Jyutping, Cangjie and stroke lexicons from Rime"
+          body: |
+            Regenerates the lexicons with `scripts/language/chinese/build_rime.py` from:
+
+            - rime-luna-pinyin@${{ needs.check.outputs.rime-luna-pinyin }}
+            - rime-essay@${{ needs.check.outputs.rime-essay }}
+            - rime-cantonese@${{ needs.check.outputs.rime-cantonese }}
+            - rime-cangjie@${{ needs.check.outputs.rime-cangjie }}
+            - rime-stroke@${{ needs.check.outputs.rime-stroke }}
+
+            The build ran without a token, with OpenCC pinned by hash. Its output passed
+            `validate_rime_assets.py` and the unit tests.
+
+      - name: Merge the pull request
+        if: steps.cpr.outputs.pull-request-number
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ steps.cpr.outputs.pull-request-number }}
+        # Without required status checks there is nothing to wait for, so merge right away
+        run: |
+          gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --auto --squash --delete-branch \
+            || gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --squash --delete-branch
 
   update-chinese:
     needs: [check, build-chinese]

@@ -4,7 +4,8 @@ import java.io.InputStream
 
 /**
  * Predicts which Bopomofo key comes next from how common each syllable is, read from
- * `assets/language/chinese/zh-Hant-TW/bopomofo/syllables.txt` (`<reading> <weight>` per line, see scripts/language/chinese/zh-Hant-TW/build_lexicon.py).
+ * `assets/language/chinese/zh-Hant-TW/bopomofo/syllables.txt` (`<reading> <weight>` per line,
+ * see scripts/language/chinese/zh-Hant-TW/build_lexicon.py).
  */
 class SyllableModel(weights: Map<String, Double>) {
     private class Syllable(val slots: Array<Char?>, val weight: Double)
@@ -53,7 +54,6 @@ class SyllableModel(weights: Map<String, Double>) {
     }
 
     companion object {
-        const val ASSET_PATH = "language/chinese/zh-Hant-TW/bopomofo/syllables.txt"
         private const val INITIAL = 0
         private const val MEDIAL = 1
         private const val FINAL = 2

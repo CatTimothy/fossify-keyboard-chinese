@@ -1,5 +1,6 @@
 package org.fossify.keyboard.inputmethods.chinese.bopomofo
 
+import org.fossify.keyboard.inputmethods.chinese.core.ChineseEngine
 import org.fossify.keyboard.inputmethods.chinese.core.LanguageModel
 import org.fossify.keyboard.inputmethods.chinese.core.ReadingGrid
 
@@ -10,17 +11,21 @@ import org.fossify.keyboard.inputmethods.chinese.core.ReadingGrid
  * completes the syllable and adds its reading to a [ReadingGrid], which is then walked to find the
  * most likely phrases. The cursor always stays at the end of the composition.
  */
-class BopomofoEngine(private val languageModel: LanguageModel) {
+@Suppress("TooManyFunctions") // Implements ChineseEngine.
+class BopomofoEngine(
+    private val languageModel: LanguageModel,
+    private val syllableModel: SyllableModel? = null,
+) : ChineseEngine {
     private val grid = ReadingGrid(languageModel)
     private val syllable = BopomofoSyllable()
     private var walkResult = grid.walk()
     private val overflow = StringBuilder()
 
-    val isComposing: Boolean
+    override val isComposing: Boolean
         get() = !syllable.isEmpty || grid.length > 0
 
     /** The text to show as composing: the converted phrases followed by the syllable being typed. */
-    val composingText: String
+    override val composingText: String
         get() = walkResult.values.joinToString("") + syllable.reading
 
     /** The syllable being typed, without a tone, e.g. "ㄏㄠ". */
@@ -28,7 +33,7 @@ class BopomofoEngine(private val languageModel: LanguageModel) {
         get() = syllable.reading
 
     /** The readings of the composition separated by spaces, e.g. "ㄋㄧˇ ㄏㄠˇ", then the syllable being typed. */
-    val composingReadings: String
+    override val composingReadings: String
         get() = (grid.readings + syllable.reading).filter { it.isNotEmpty() }.joinToString(" ")
 
     /**
@@ -36,7 +41,14 @@ class BopomofoEngine(private val languageModel: LanguageModel) {
      * When the syllable is complete but no phrase has that reading, the tone is dropped so that the
      * user can fix the syllable.
      */
-    fun onKey(symbol: Char): Boolean {
+    override fun isInputKey(key: Char): Boolean = BopomofoSyllable.isBopomofo(key)
+
+    override fun keyProbabilities(): Map<Char, Float>? =
+        syllableModel?.nextSymbolProbabilities(typingReading)?.takeIf { it.isNotEmpty() }
+
+    override fun onKey(key: Char): Boolean = onSymbol(key)
+
+    private fun onSymbol(symbol: Char): Boolean {
         if (!BopomofoSyllable.isBopomofo(symbol)) {
             return false
         }
@@ -61,7 +73,7 @@ class BopomofoEngine(private val languageModel: LanguageModel) {
      * Handles the space key. With a syllable being typed it adds the first tone and returns true.
      * Otherwise it returns false and the caller should commit the composition.
      */
-    fun onSpace(): Boolean {
+    override fun onSpace(): Boolean {
         if (syllable.isEmpty) {
             return false
         }
@@ -75,7 +87,7 @@ class BopomofoEngine(private val languageModel: LanguageModel) {
      * so e.g. 你好 becomes 你ㄏㄠ. Returns false when there is nothing left to delete, so the caller
      * deletes committed text.
      */
-    fun onBackspace(): Boolean {
+    override fun onBackspace(): Boolean {
         if (syllable.isEmpty) {
             val reading = grid.readings.lastOrNull() ?: return false
             grid.cursor = grid.length
@@ -88,14 +100,14 @@ class BopomofoEngine(private val languageModel: LanguageModel) {
     }
 
     /** Candidates for the last reading, longer phrases first. Empty while a syllable is being typed. */
-    fun candidates(): List<String> {
+    override fun candidates(): List<String> {
         if (!syllable.isEmpty || grid.length == 0) {
             return emptyList()
         }
         return grid.candidatesAt(grid.cursor).map { it.value }.distinct()
     }
 
-    fun selectCandidate(value: String): Boolean {
+    override fun selectCandidate(value: String): Boolean {
         val candidate = grid.candidatesAt(grid.cursor).firstOrNull { it.value == value } ?: return false
         if (!grid.overrideCandidate(grid.cursor, candidate)) {
             return false
@@ -106,7 +118,7 @@ class BopomofoEngine(private val languageModel: LanguageModel) {
     }
 
     /** Returns the composing text and clears the composition. */
-    fun commit(): String {
+    override fun commit(): String {
         val text = composingText
         reset()
         return text
@@ -116,13 +128,13 @@ class BopomofoEngine(private val languageModel: LanguageModel) {
      * Returns and clears text that was pushed out of the front of a long composition. The caller should
      * commit it after each key.
      */
-    fun takeOverflow(): String {
+    override fun takeOverflow(): String {
         val text = overflow.toString()
         overflow.clear()
         return text
     }
 
-    fun reset() {
+    override fun reset() {
         syllable.clear()
         grid.clear()
         walkResult = grid.walk()

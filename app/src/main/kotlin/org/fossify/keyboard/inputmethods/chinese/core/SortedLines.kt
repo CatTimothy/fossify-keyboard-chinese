@@ -23,6 +23,52 @@ class SortedLines(private val data: ByteArray) {
 
     fun hasKey(key: String): Boolean = findLine(key) >= 0
 
+    /** Returns true if any key starts with [prefix]. */
+    fun hasPrefix(prefix: String): Boolean {
+        val bytes = prefix.toByteArray(Charsets.UTF_8)
+        val line = firstLineNotBefore(bytes)
+        return line < lineStarts.size && startsWith(lineStarts[line], bytes)
+    }
+
+    /**
+     * Returns the keys that start with [prefix] and the fields after them, in key order, at most
+     * [limit] lines.
+     */
+    fun linesWithPrefix(prefix: String, limit: Int): List<Pair<String, List<String>>> {
+        val bytes = prefix.toByteArray(Charsets.UTF_8)
+        val result = ArrayList<Pair<String, List<String>>>()
+        var line = firstLineNotBefore(bytes)
+        while (line < lineStarts.size && result.size < limit && startsWith(lineStarts[line], bytes)) {
+            val start = lineStarts[line]
+            val fields = String(data, start, lineEnd(start) - start, Charsets.UTF_8).split(' ')
+            result.add(fields[0] to fields.drop(1))
+            line++
+        }
+        return result
+    }
+
+    /** The first line whose key is not before [key]. */
+    private fun firstLineNotBefore(key: ByteArray): Int {
+        var low = 0
+        var high = lineStarts.size
+        while (low < high) {
+            val mid = (low + high) ushr 1
+            if (compareKey(lineStarts[mid], key) < 0) low = mid + 1 else high = mid
+        }
+        return low
+    }
+
+    private fun startsWith(start: Int, prefix: ByteArray): Boolean {
+        for (i in prefix.indices) {
+            // The prefix has no spaces or newlines, so this also stops at the end of the key.
+            val pos = start + i
+            if (pos >= data.size || data[pos] != prefix[i]) {
+                return false
+            }
+        }
+        return true
+    }
+
     private fun findLine(keyString: String): Int {
         val key = keyString.toByteArray(Charsets.UTF_8)
         var low = 0

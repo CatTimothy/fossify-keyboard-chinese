@@ -1,0 +1,5 @@
+# Pinned so that the character conversion, and with it the built assets, only change on purpose.
+# Install with: pip install --require-hashes -r scripts/language/chinese/requirements.txt
+opencc==1.4.2 \
+    --hash=sha256:d90a8b76ea5d1f425a4f2eb16114cb33abd29a73c6a4ec367361c61b1c059a10 \
+    --hash=sha256:47977905f131d7d9cfcec29fba5d841154907e1da73103105a4a68744e0f4f1a

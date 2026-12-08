@@ -1,5 +1,6 @@
 package org.fossify.keyboard.inputmethods.chinese.bopomofo
 
+import org.fossify.keyboard.inputmethods.chinese.ChineseInputMethods
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -9,7 +10,8 @@ class SyllableModelTest {
     private val small = SyllableModel(mapOf("ㄏㄠˇ" to 3.0, "ㄏㄠˋ" to 1.0, "ㄏㄨㄚ" to 4.0, "ㄨ" to 2.0, "ㄨㄛˇ" to 6.0))
 
     private val real: SyllableModel by lazy {
-        File("src/main/assets/${SyllableModel.ASSET_PATH}").inputStream().use { SyllableModel.fromStream(it) }
+        File("src/main/assets/${ChineseInputMethods.BOPOMOFO_SYLLABLES_PATH}").inputStream()
+            .use { SyllableModel.fromStream(it) }
     }
 
     @Test

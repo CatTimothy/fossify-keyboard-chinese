@@ -1,4 +1,4 @@
-package org.fossify.keyboard.inputmethods.chinese.bopomofo
+package org.fossify.keyboard.inputmethods.chinese.core
 
 import android.content.Context
 import android.os.Handler
@@ -7,28 +7,26 @@ import android.util.Log
 import android.view.inputmethod.InputConnection
 import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.keyboard.helpers.MyKeyboard
-import org.fossify.keyboard.inputmethods.chinese.core.AssociatedPhrases
-import org.fossify.keyboard.inputmethods.chinese.core.ChineseComposition
-import org.fossify.keyboard.inputmethods.chinese.core.Lexicon
 import java.io.IOException
 
 /**
- * Connects [BopomofoEngine] to the input connection. The composition is not sent to the editor
- * until it is committed: it is reported through [showComposition] to be shown above the keys.
- * After a commit, the candidates are predictions of what may follow, from [AssociatedPhrases].
+ * Connects the [ChineseEngine] of the active [ChineseInputSpec] to the input connection. The
+ * composition is not sent to the editor until it is committed: it is reported through
+ * [showComposition] to be shown above the keys. After a commit, the candidates are predictions of
+ * what may follow, from [AssociatedPhrases].
  */
-class BopomofoInputHandler(
+class ChineseInputHandler(
     private val showComposition: (ChineseComposition) -> Unit,
     private val setKeyProbabilities: (Map<Int, Float>?) -> Unit = {},
 ) {
-    private var engine: BopomofoEngine? = null
+    private var engine: ChineseEngine? = null
     private var associatedPhrases: AssociatedPhrases? = null
-    private var syllableModel: SyllableModel? = null
+
+    /** The input method whose data is loaded or being loaded. */
+    private var activeSpec: ChineseInputSpec? = null
 
     /** How far the cursor may move while predictions are shown, or -1 when none are. */
     private var predictionCursorAdvance = NO_PREDICTIONS
-    private var isLanguageActive = false
-    private var isLoading = false
 
     /** False for fields where conversion should not happen, such as passwords. */
     var isEnabledForField = true
@@ -40,51 +38,44 @@ class BopomofoInputHandler(
     val isComposing: Boolean
         get() = engine?.isComposing == true
 
-    /** Loads the lexicon in the background when Bopomofo becomes active and frees it when it is not. */
-    fun setLanguageActive(context: Context, active: Boolean) {
-        isLanguageActive = active
-        if (!active) {
-            engine = null
-            associatedPhrases = null
-            syllableModel = null
-            clearCandidates()
+    val isActive: Boolean
+        get() = activeSpec != null
+
+    /**
+     * Loads the data of [spec] in the background, or frees it when [spec] is null. The previous
+     * input method is dropped, so call [finishComposing] first to keep what was typed.
+     */
+    fun setInputMethod(context: Context, spec: ChineseInputSpec?) {
+        if (spec == activeSpec) {
             return
         }
 
-        if (engine != null || isLoading) {
-            return
-        }
+        activeSpec = spec
+        engine = null
+        associatedPhrases = null
+        clearCandidates()
+        spec ?: return
 
-        isLoading = true
         val assets = context.applicationContext.assets
         ensureBackgroundThread {
-            val lexicon = try {
-                Lexicon.fromStream(assets.open(Lexicon.ASSET_PATH))
+            val loadedEngine = try {
+                spec.createEngine(assets)
             } catch (e: IOException) {
-                Log.e(TAG, "Failed to load the Bopomofo lexicon", e)
+                Log.e(TAG, "Failed to load ${spec.name}", e)
                 null
             }
 
             val associated = try {
-                AssociatedPhrases.fromStream(assets.open(AssociatedPhrases.ASSET_PATH))
+                AssociatedPhrases.fromStream(assets.open(spec.associatedPhrasesPath))
             } catch (e: IOException) {
-                Log.e(TAG, "Failed to load the Bopomofo associated phrases", e)
-                null
-            }
-
-            val syllables = try {
-                SyllableModel.fromStream(assets.open(SyllableModel.ASSET_PATH))
-            } catch (e: IOException) {
-                Log.e(TAG, "Failed to load the Bopomofo syllables", e)
+                Log.e(TAG, "Failed to load the associated phrases of ${spec.name}", e)
                 null
             }
 
             Handler(Looper.getMainLooper()).post {
-                isLoading = false
-                if (lexicon != null && isLanguageActive) {
-                    engine = BopomofoEngine(lexicon)
+                if (loadedEngine != null && activeSpec == spec) {
+                    engine = loadedEngine
                     associatedPhrases = associated
-                    syllableModel = syllables
                     setKeyProbabilities(keyProbabilities)
                 }
             }
@@ -99,7 +90,7 @@ class BopomofoInputHandler(
         val engine = engine?.takeIf { isEnabledForField } ?: return false
         val symbol = code.toChar()
         when {
-            code > 0 && BopomofoSyllable.isBopomofo(symbol) -> {
+            code > 0 && engine.isInputKey(symbol) -> {
                 predictionCursorAdvance = NO_PREDICTIONS
                 engine.onKey(symbol)
                 updateComposition(engine, inputConnection)
@@ -145,6 +136,8 @@ class BopomofoInputHandler(
         if (engine.isComposing) {
             if (candidate == engine.composingText || engine.selectCandidate(candidate)) {
                 commit(engine, inputConnection)
+            } else {
+                updateComposition(engine, inputConnection)
             }
         } else if (predictionCursorAdvance != NO_PREDICTIONS) {
             inputConnection.commitText(candidate, 1)
@@ -176,7 +169,7 @@ class BopomofoInputHandler(
         }
     }
 
-    private fun updateComposition(engine: BopomofoEngine, inputConnection: InputConnection) {
+    private fun updateComposition(engine: ChineseEngine, inputConnection: InputConnection) {
         val overflow = engine.takeOverflow()
         if (overflow.isNotEmpty()) {
             inputConnection.commitText(overflow, 1)
@@ -184,7 +177,7 @@ class BopomofoInputHandler(
         show(ChineseComposition(engine.composingReadings, engine.composingText, engine.candidates()))
     }
 
-    private fun commit(engine: BopomofoEngine, inputConnection: InputConnection, predict: Boolean = true) {
+    private fun commit(engine: ChineseEngine, inputConnection: InputConnection, predict: Boolean = true) {
         val text = engine.commit()
         inputConnection.commitText(text, 1)
         if (predict) {
@@ -213,8 +206,7 @@ class BopomofoInputHandler(
     private val keyProbabilities: Map<Int, Float>?
         get() {
             val engine = engine?.takeIf { isEnabledForField } ?: return null
-            val probabilities = syllableModel?.nextSymbolProbabilities(engine.typingReading)
-            return probabilities?.takeIf { it.isNotEmpty() }?.mapKeys { it.key.code }
+            return engine.keyProbabilities()?.mapKeys { it.key.code }
         }
 
     private fun show(composition: ChineseComposition) {
@@ -223,7 +215,7 @@ class BopomofoInputHandler(
     }
 
     companion object {
-        private const val TAG = "BopomofoInputHandler"
+        private const val TAG = "ChineseInputHandler"
         private const val NO_PREDICTIONS = -1
     }
 }

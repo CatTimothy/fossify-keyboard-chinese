@@ -12,16 +12,22 @@ interface LanguageModel {
 data class Unigram(val value: String, val score: Double)
 
 /**
- * The phrase lexicon, kept in memory as the raw bytes of `assets/language/chinese/zh-Hant-TW/bopomofo/lexicon.txt`.
+ * A phrase lexicon or code table, kept in memory as the raw bytes of a `lexicon.txt` asset such as
+ * `assets/language/chinese/zh-Hant-TW/bopomofo/lexicon.txt`.
  *
  * Each line is `<reading> <value> <score> [<value> <score> ...]` and lines are sorted by
- * the UTF-8 bytes of the reading. See [SortedLines] and scripts/language/chinese/zh-Hant-TW/build_lexicon.py.
+ * the UTF-8 bytes of the reading. See [SortedLines], scripts/language/chinese/zh-Hant-TW/build_lexicon.py and
+ * scripts/language/chinese/build_rime.py.
  */
 class Lexicon(data: ByteArray) : LanguageModel {
     private val lines = SortedLines(data)
 
     override fun getUnigrams(reading: String): List<Unigram> {
         val fields = lines.fieldsFor(reading) ?: return emptyList()
+        return toUnigrams(fields)
+    }
+
+    private fun toUnigrams(fields: List<String>): List<Unigram> {
         val unigrams = ArrayList<Unigram>(fields.size / 2)
         var i = 0
         while (i + 1 < fields.size) {
@@ -33,8 +39,14 @@ class Lexicon(data: ByteArray) : LanguageModel {
 
     override fun hasUnigrams(reading: String): Boolean = lines.hasKey(reading)
 
+    /** Returns true if any reading or code starts with [prefix]. */
+    fun hasPrefix(prefix: String): Boolean = lines.hasPrefix(prefix)
+
+    /** The readings or codes that start with [prefix] with their unigrams, at most [limit] of them. */
+    fun unigramsWithPrefix(prefix: String, limit: Int): List<Pair<String, List<Unigram>>> =
+        lines.linesWithPrefix(prefix, limit).map { (key, fields) -> key to toUnigrams(fields) }
+
     companion object {
-        const val ASSET_PATH = "language/chinese/zh-Hant-TW/bopomofo/lexicon.txt"
 
         fun fromStream(stream: InputStream): Lexicon = stream.use { Lexicon(it.readBytes()) }
     }

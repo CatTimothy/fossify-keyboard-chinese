@@ -28,7 +28,6 @@ class AssociatedPhrases(data: ByteArray) {
     }
 
     companion object {
-        const val ASSET_PATH = "language/chinese/zh-Hant-TW/associated.txt"
         const val MAX_PREDICTIONS = 30
         private const val MAX_KEY_LENGTH = 2
 

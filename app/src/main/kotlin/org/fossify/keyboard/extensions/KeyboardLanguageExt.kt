@@ -10,7 +10,16 @@ import org.fossify.keyboard.helpers.LANGUAGE_BELARUSIAN_LATN
 import org.fossify.keyboard.helpers.LANGUAGE_BENGALI
 import org.fossify.keyboard.helpers.LANGUAGE_BULGARIAN
 import org.fossify.keyboard.helpers.LANGUAGE_CENTRAL_KURDISH
+import org.fossify.keyboard.helpers.LANGUAGE_CHINESE_CN_CANGJIE
+import org.fossify.keyboard.helpers.LANGUAGE_CHINESE_CN_PINYIN
+import org.fossify.keyboard.helpers.LANGUAGE_CHINESE_CN_STROKE
+import org.fossify.keyboard.helpers.LANGUAGE_CHINESE_HK_CANGJIE
+import org.fossify.keyboard.helpers.LANGUAGE_CHINESE_HK_JYUTPING
+import org.fossify.keyboard.helpers.LANGUAGE_CHINESE_HK_STROKE
 import org.fossify.keyboard.helpers.LANGUAGE_CHINESE_TW_BOPOMOFO
+import org.fossify.keyboard.helpers.LANGUAGE_CHINESE_TW_CANGJIE
+import org.fossify.keyboard.helpers.LANGUAGE_CHINESE_TW_PINYIN
+import org.fossify.keyboard.helpers.LANGUAGE_CHINESE_TW_STROKE
 import org.fossify.keyboard.helpers.LANGUAGE_CHUVASH
 import org.fossify.keyboard.helpers.LANGUAGE_CZECH_QWERTY
 import org.fossify.keyboard.helpers.LANGUAGE_CZECH_QWERTZ
@@ -71,7 +80,16 @@ fun Context.getKeyboardLanguageText(language: Int): String {
         LANGUAGE_BENGALI -> getString(R.string.translation_bengali)
         LANGUAGE_BULGARIAN -> getString(R.string.translation_bulgarian)
         LANGUAGE_CENTRAL_KURDISH -> getString(R.string.translation_central_kurdish)
+        LANGUAGE_CHINESE_CN_PINYIN -> "${getString(R.string.chinese_cn)} (拼音)"
+        LANGUAGE_CHINESE_CN_CANGJIE -> "${getString(R.string.chinese_cn)} (仓颉)"
+        LANGUAGE_CHINESE_CN_STROKE -> "${getString(R.string.chinese_cn)} (笔画)"
+        LANGUAGE_CHINESE_HK_CANGJIE -> "${getString(R.string.cantonese_hk)} (倉頡)"
+        LANGUAGE_CHINESE_HK_JYUTPING -> "${getString(R.string.cantonese_hk)} (粵拼)"
+        LANGUAGE_CHINESE_HK_STROKE -> "${getString(R.string.cantonese_hk)} (筆畫)"
         LANGUAGE_CHINESE_TW_BOPOMOFO -> "${getString(R.string.translation_chinese_tw)} (注音)"
+        LANGUAGE_CHINESE_TW_PINYIN -> "${getString(R.string.translation_chinese_tw)} (拼音)"
+        LANGUAGE_CHINESE_TW_CANGJIE -> "${getString(R.string.translation_chinese_tw)} (倉頡)"
+        LANGUAGE_CHINESE_TW_STROKE -> "${getString(R.string.translation_chinese_tw)} (筆畫)"
         LANGUAGE_CHUVASH -> getString(R.string.translation_chuvash)
         LANGUAGE_CZECH_QWERTY -> "${getString(R.string.translation_czech)} (QWERTY)"
         LANGUAGE_CZECH_QWERTZ -> "${getString(R.string.translation_czech)} (QWERTZ)"

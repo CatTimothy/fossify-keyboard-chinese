@@ -88,7 +88,16 @@ import org.fossify.keyboard.helpers.LANGUAGE_BELARUSIAN_LATN
 import org.fossify.keyboard.helpers.LANGUAGE_BENGALI
 import org.fossify.keyboard.helpers.LANGUAGE_BULGARIAN
 import org.fossify.keyboard.helpers.LANGUAGE_CENTRAL_KURDISH
+import org.fossify.keyboard.helpers.LANGUAGE_CHINESE_CN_CANGJIE
+import org.fossify.keyboard.helpers.LANGUAGE_CHINESE_CN_PINYIN
+import org.fossify.keyboard.helpers.LANGUAGE_CHINESE_CN_STROKE
+import org.fossify.keyboard.helpers.LANGUAGE_CHINESE_HK_CANGJIE
+import org.fossify.keyboard.helpers.LANGUAGE_CHINESE_HK_JYUTPING
+import org.fossify.keyboard.helpers.LANGUAGE_CHINESE_HK_STROKE
 import org.fossify.keyboard.helpers.LANGUAGE_CHINESE_TW_BOPOMOFO
+import org.fossify.keyboard.helpers.LANGUAGE_CHINESE_TW_CANGJIE
+import org.fossify.keyboard.helpers.LANGUAGE_CHINESE_TW_PINYIN
+import org.fossify.keyboard.helpers.LANGUAGE_CHINESE_TW_STROKE
 import org.fossify.keyboard.helpers.LANGUAGE_CHUVASH
 import org.fossify.keyboard.helpers.LANGUAGE_CZECH_QWERTY
 import org.fossify.keyboard.helpers.LANGUAGE_CZECH_QWERTZ
@@ -131,7 +140,9 @@ import org.fossify.keyboard.helpers.SHOW_NUMBERS_ROW
 import org.fossify.keyboard.helpers.ShiftState
 import org.fossify.keyboard.helpers.VOICE_INPUT_METHOD
 import org.fossify.keyboard.helpers.cachedVNTelexData
-import org.fossify.keyboard.inputmethods.chinese.bopomofo.BopomofoInputHandler
+import org.fossify.keyboard.inputmethods.chinese.ChineseInputMethods
+import org.fossify.keyboard.inputmethods.chinese.core.ChineseInputHandler
+import org.fossify.keyboard.inputmethods.chinese.core.ChineseInputSpec
 import org.fossify.keyboard.inputmethods.chinese.core.ChineseComposition
 import org.fossify.keyboard.inputmethods.english.EnglishInputHandler
 import org.fossify.keyboard.interfaces.OnKeyboardActionListener
@@ -163,7 +174,8 @@ class SimpleKeyboardIME : InputMethodService(), OnKeyboardActionListener, Shared
     private var enterKeyType = IME_ACTION_NONE
     private var switchToLetters = false
     private var breakIterator: BreakIterator? = null
-    private val bopomofoInput = BopomofoInputHandler(
+    private var activeChineseSpec: ChineseInputSpec? = null
+    private val chineseInput = ChineseInputHandler(
         showComposition = { keyboardView?.setComposition(it) },
         setKeyProbabilities = { keyboardView?.setKeyProbabilities(it) },
     )
@@ -211,8 +223,8 @@ class SimpleKeyboardIME : InputMethodService(), OnKeyboardActionListener, Shared
         inputTypeClass = attribute!!.inputType and TYPE_MASK_CLASS
         inputTypeClassVariation = attribute.inputType and TYPE_MASK_VARIATION
         enterKeyType = attribute.imeOptions and (IME_MASK_ACTION or IME_FLAG_NO_ENTER_ACTION)
-        bopomofoInput.finishComposing(null)
-        updateBopomofoInput()
+        chineseInput.finishComposing(null)
+        updateChineseInput()
         keyboard = createNewKeyboard()
         keyboardView?.setKeyboard(keyboard!!)
         keyboardView?.setEditorInfo(attribute)
@@ -223,24 +235,25 @@ class SimpleKeyboardIME : InputMethodService(), OnKeyboardActionListener, Shared
     }
 
     override fun onFinishInput() {
-        bopomofoInput.finishComposing(currentInputConnection)
+        chineseInput.finishComposing(currentInputConnection)
         super.onFinishInput()
     }
 
-    private fun updateBopomofoInput() {
+    private fun updateChineseInput() {
         englishInput.setLanguageActive(this, config.keyboardLanguage in ENGLISH_LANGUAGES)
         englishInput.isEnabledForField = inputTypeClass == TYPE_CLASS_TEXT && inputTypeClassVariation !in arrayOf(
             TYPE_TEXT_VARIATION_PASSWORD, TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, TYPE_TEXT_VARIATION_WEB_PASSWORD,
             TYPE_TEXT_VARIATION_URI, TYPE_TEXT_VARIATION_EMAIL_ADDRESS, TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS
         )
 
-        val isBopomofo = config.keyboardLanguage == LANGUAGE_CHINESE_TW_BOPOMOFO
-        if (!isBopomofo) {
+        val spec = ChineseInputMethods.forLanguage(config.keyboardLanguage)
+        if (spec != activeChineseSpec) {
             // Keep what was typed when switching to another language.
-            bopomofoInput.finishComposing(currentInputConnection)
+            chineseInput.finishComposing(currentInputConnection)
+            activeChineseSpec = spec
         }
-        bopomofoInput.setLanguageActive(this, isBopomofo)
-        bopomofoInput.isEnabledForField = inputTypeClass == TYPE_CLASS_TEXT && inputTypeClassVariation !in arrayOf(
+        chineseInput.setInputMethod(this, spec)
+        chineseInput.isEnabledForField = inputTypeClass == TYPE_CLASS_TEXT && inputTypeClassVariation !in arrayOf(
             TYPE_TEXT_VARIATION_PASSWORD, TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, TYPE_TEXT_VARIATION_WEB_PASSWORD
         )
     }
@@ -304,7 +317,7 @@ class SimpleKeyboardIME : InputMethodService(), OnKeyboardActionListener, Shared
             lastShiftPressTS = 0
         }
 
-        if (bopomofoInput.handleKey(code, inputConnection)) {
+        if (chineseInput.handleKey(code, inputConnection)) {
             return
         }
 
@@ -509,15 +522,15 @@ class SimpleKeyboardIME : InputMethodService(), OnKeyboardActionListener, Shared
     }
 
     override fun reloadKeyboard() {
-        updateBopomofoInput()
+        updateChineseInput()
         val keyboard = createNewKeyboard()
         this.keyboard = keyboard
         keyboardView?.setKeyboard(keyboard)
     }
 
     override fun onCandidateSelected(candidate: String) {
-        if (config.keyboardLanguage == LANGUAGE_CHINESE_TW_BOPOMOFO) {
-            bopomofoInput.selectCandidate(candidate, currentInputConnection)
+        if (chineseInput.isActive) {
+            chineseInput.selectCandidate(candidate, currentInputConnection)
         } else {
             englishInput.selectSuggestion(candidate, currentInputConnection)
         }
@@ -558,7 +571,7 @@ class SimpleKeyboardIME : InputMethodService(), OnKeyboardActionListener, Shared
 
     override fun onUpdateSelection(oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int, candidatesStart: Int, candidatesEnd: Int) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
-        bopomofoInput.onSelectionChanged(oldSelStart, newSelStart, newSelEnd)
+        chineseInput.onSelectionChanged(oldSelStart, newSelStart, newSelEnd)
         englishInput.update(currentInputConnection, hasSelection = newSelStart != newSelEnd)
         if (newSelStart == newSelEnd) {
             keyboardView?.closeClipboardManager()
@@ -605,6 +618,12 @@ class SimpleKeyboardIME : InputMethodService(), OnKeyboardActionListener, Shared
             LANGUAGE_BULGARIAN -> R.xml.keys_letters_bulgarian
             LANGUAGE_CENTRAL_KURDISH -> R.xml.keys_letters_central_kurdish
             LANGUAGE_CHINESE_TW_BOPOMOFO -> R.xml.keys_letters_chinese_tw_bopomofo
+            LANGUAGE_CHINESE_CN_PINYIN, LANGUAGE_CHINESE_TW_PINYIN, LANGUAGE_CHINESE_HK_JYUTPING ->
+                R.xml.keys_letters_english_qwerty
+            LANGUAGE_CHINESE_CN_CANGJIE, LANGUAGE_CHINESE_HK_CANGJIE, LANGUAGE_CHINESE_TW_CANGJIE ->
+                R.xml.keys_letters_chinese_cangjie
+            LANGUAGE_CHINESE_CN_STROKE, LANGUAGE_CHINESE_HK_STROKE, LANGUAGE_CHINESE_TW_STROKE ->
+                R.xml.keys_letters_chinese_stroke
             LANGUAGE_CHUVASH -> R.xml.keys_letters_chuvash
             LANGUAGE_CZECH_QWERTY -> R.xml.keys_letters_czech_qwerty
             LANGUAGE_CZECH_QWERTZ -> R.xml.keys_letters_czech_qwertz
@@ -710,7 +729,7 @@ class SimpleKeyboardIME : InputMethodService(), OnKeyboardActionListener, Shared
             }
 
             if (key == KEYBOARD_LANGUAGE) {
-                updateBopomofoInput()
+                updateChineseInput()
             }
         }
     }

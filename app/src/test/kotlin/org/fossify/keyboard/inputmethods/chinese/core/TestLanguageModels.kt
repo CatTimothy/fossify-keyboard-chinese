@@ -1,5 +1,6 @@
 package org.fossify.keyboard.inputmethods.chinese.core
 
+import org.fossify.keyboard.inputmethods.chinese.ChineseInputMethods
 import java.io.File
 
 /** Parses `reading value score` lines, like SimpleLM in McBopomofo's reading_grid_test.cpp. */
@@ -21,7 +22,9 @@ class SimpleLanguageModel(text: String) : LanguageModel {
 
     companion object {
         val SAMPLE_DATA: String by lazy {
-            checkNotNull(SimpleLanguageModel::class.java.getResource("/language/chinese/zh-Hant-TW/bopomofo/sample_lm.txt")).readText()
+            val path = "/language/chinese/zh-Hant-TW/bopomofo/sample_lm.txt"
+            val resource = SimpleLanguageModel::class.java.getResource(path)
+            checkNotNull(resource).readText()
         }
     }
 }
@@ -35,9 +38,9 @@ class MockLanguageModel : LanguageModel {
 
 /** The real lexicon shipped in the app. Unit tests run with the app module as working directory. */
 val realLexicon: Lexicon by lazy {
-    Lexicon(File("src/main/assets/${Lexicon.ASSET_PATH}").readBytes())
+    Lexicon(File("src/main/assets/${ChineseInputMethods.BOPOMOFO_LEXICON_PATH}").readBytes())
 }
 
 val realAssociatedPhrases: AssociatedPhrases by lazy {
-    AssociatedPhrases(File("src/main/assets/${AssociatedPhrases.ASSET_PATH}").readBytes())
+    AssociatedPhrases(File("src/main/assets/${ChineseInputMethods.TAIWAN_ASSOCIATED_PATH}").readBytes())
 }
