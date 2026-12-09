@@ -31,10 +31,10 @@ object ChineseInputMethods {
     const val BOPOMOFO_SYLLABLES_PATH = "$ROOT/$TAIWAN/bopomofo/syllables.txt"
     const val TAIWAN_ASSOCIATED_PATH = "$ROOT/$TAIWAN/associated.txt"
 
-    private val bopomofo = ChineseInputSpec("Bopomofo", TAIWAN_ASSOCIATED_PATH) { assets ->
+    private val bopomofo = ChineseInputSpec("Bopomofo", TAIWAN_ASSOCIATED_PATH, "bopomofo") { assets, selections ->
         val lexicon = Lexicon.fromStream(assets.open(BOPOMOFO_LEXICON_PATH))
         val syllables = runCatching { SyllableModel.fromStream(assets.open(BOPOMOFO_SYLLABLES_PATH)) }.getOrNull()
-        BopomofoEngine(lexicon, syllables)
+        BopomofoEngine(lexicon, syllables, selections)
     }
 
     private val specs: Map<Int, ChineseInputSpec> = mapOf(
@@ -61,16 +61,16 @@ object ChineseInputMethods {
         Lexicon.fromStream(assets.open("$ROOT/$region/$method/lexicon.txt"))
 
     private fun phonetic(name: String, region: String, method: String) =
-        ChineseInputSpec(name, associated(region)) { assets ->
+        ChineseInputSpec(name, associated(region), "$region-$method") { assets, selections ->
             val syllables = PhoneticSyllables.fromStream(assets.open("$ROOT/$region/$method/syllables.txt"))
-            PhoneticEngine(PhoneticLanguageModel(lexicon(assets, region, method), syllables), syllables)
+            PhoneticEngine(PhoneticLanguageModel(lexicon(assets, region, method), syllables), syllables, selections)
         }
 
-    private fun cangjie(region: String) = ChineseInputSpec("Cangjie ($region)", associated(region)) { assets ->
+    private fun cangjie(region: String) = ChineseInputSpec("Cangjie ($region)", associated(region)) { assets, _ ->
         TableEngine(lexicon(assets, region, "cangjie"), TableEngine.CANGJIE_KEYS, TableEngine.CANGJIE_MAX_CODE_LENGTH)
     }
 
-    private fun stroke(region: String) = ChineseInputSpec("Stroke ($region)", associated(region)) { assets ->
+    private fun stroke(region: String) = ChineseInputSpec("Stroke ($region)", associated(region)) { assets, _ ->
         TableEngine(
             lexicon(assets, region, "stroke"),
             TableEngine.STROKE_KEYS,

@@ -3,6 +3,8 @@ package org.fossify.keyboard.inputmethods.chinese.phonetic
 import org.fossify.keyboard.inputmethods.chinese.core.ChineseEngine
 import org.fossify.keyboard.inputmethods.chinese.core.LanguageModel
 import org.fossify.keyboard.inputmethods.chinese.core.ReadingGrid
+import org.fossify.keyboard.inputmethods.chinese.core.UserSelectionLanguageModel
+import org.fossify.keyboard.inputmethods.chinese.core.UserSelections
 
 /**
  * Converts typed romanization, such as Pinyin or Jyutping without tones, into Chinese text.
@@ -10,13 +12,16 @@ import org.fossify.keyboard.inputmethods.chinese.core.ReadingGrid
  * The typed letters are split into syllables by [PhoneticSyllables] and the syllables are walked
  * in a [ReadingGrid] to find the most likely phrases. Incomplete syllables, e.g. "nh" for 你好,
  * match every syllable they start. Picking a candidate fixes the phrase at the start of the
- * composition, and the rest stays to be converted.
+ * composition, and the rest stays to be converted. Picked phrases are remembered in [selections]
+ * and ranked first for their reading next time.
  */
 @Suppress("TooManyFunctions") // Implements ChineseEngine.
 class PhoneticEngine(
-    private val languageModel: LanguageModel,
+    baseModel: LanguageModel,
     private val syllables: PhoneticSyllables,
+    private val selections: UserSelections? = null,
 ) : ChineseEngine {
+    private val languageModel = selections?.let { UserSelectionLanguageModel(baseModel, it) } ?: baseModel
     private val grid = ReadingGrid(languageModel)
     private var walkResult = grid.walk()
     private val overflow = StringBuilder()
@@ -106,6 +111,7 @@ class PhoneticEngine(
         for (length in minOf(readings.size, MAX_PHRASE_READINGS) downTo 1) {
             val reading = readings.subList(0, length).joinToString(ReadingGrid.DEFAULT_SEPARATOR)
             if (languageModel.getUnigrams(reading).any { it.value == value }) {
+                selections?.learn(reading, value)
                 pick(value, length)
                 return input.isEmpty()
             }

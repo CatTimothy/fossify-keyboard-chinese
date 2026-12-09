@@ -1,6 +1,7 @@
 package org.fossify.keyboard.inputmethods.chinese.phonetic
 
 import org.fossify.keyboard.inputmethods.chinese.core.Lexicon
+import org.fossify.keyboard.inputmethods.chinese.core.UserSelections
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -8,11 +9,11 @@ import org.junit.Test
 import java.io.File
 
 class PhoneticEngineTest {
-    private fun engine(region: String, method: String): PhoneticEngine {
+    private fun engine(region: String, method: String, selections: UserSelections? = null): PhoneticEngine {
         val dir = "src/main/assets/language/chinese/$region/$method"
         val syllables = File("$dir/syllables.txt").inputStream().use { PhoneticSyllables.fromStream(it) }
         val lexicon = Lexicon(File("$dir/lexicon.txt").readBytes())
-        return PhoneticEngine(PhoneticLanguageModel(lexicon, syllables), syllables)
+        return PhoneticEngine(PhoneticLanguageModel(lexicon, syllables), syllables, selections)
     }
 
     private val pinyin by lazy { engine("zh-Hans", "pinyin") }
@@ -74,5 +75,15 @@ class PhoneticEngineTest {
     fun ignoresOtherKeys() {
         assertFalse(pinyin.type("").isInputKey('1'))
         assertFalse(pinyin.isInputKey('\''))
+    }
+
+    @Test
+    fun remembersPickedPhrases() {
+        val engine = engine("zh-Hans", "pinyin", UserSelections())
+        val first = engine.type("shi").composingText
+        val other = engine.candidates().first { it != first }
+        assertTrue(engine.selectCandidate(other))
+        engine.commit()
+        assertEquals(other, engine.type("shi").composingText)
     }
 }

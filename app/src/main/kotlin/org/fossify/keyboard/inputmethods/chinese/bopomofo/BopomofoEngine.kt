@@ -3,19 +3,24 @@ package org.fossify.keyboard.inputmethods.chinese.bopomofo
 import org.fossify.keyboard.inputmethods.chinese.core.ChineseEngine
 import org.fossify.keyboard.inputmethods.chinese.core.LanguageModel
 import org.fossify.keyboard.inputmethods.chinese.core.ReadingGrid
+import org.fossify.keyboard.inputmethods.chinese.core.UserSelectionLanguageModel
+import org.fossify.keyboard.inputmethods.chinese.core.UserSelections
 
 /**
  * Converts typed Bopomofo into Chinese text.
  *
  * Symbols are collected into a [BopomofoSyllable]. A tone key (or [onSpace] for the first tone)
  * completes the syllable and adds its reading to a [ReadingGrid], which is then walked to find the
- * most likely phrases. The cursor always stays at the end of the composition.
+ * most likely phrases. The cursor always stays at the end of the composition. Picked candidates
+ * are remembered in [selections] and ranked first for their reading next time.
  */
 @Suppress("TooManyFunctions") // Implements ChineseEngine.
 class BopomofoEngine(
-    private val languageModel: LanguageModel,
+    baseModel: LanguageModel,
     private val syllableModel: SyllableModel? = null,
+    private val selections: UserSelections? = null,
 ) : ChineseEngine {
+    private val languageModel = selections?.let { UserSelectionLanguageModel(baseModel, it) } ?: baseModel
     private val grid = ReadingGrid(languageModel)
     private val syllable = BopomofoSyllable()
     private var walkResult = grid.walk()
@@ -113,6 +118,7 @@ class BopomofoEngine(
             return false
         }
 
+        selections?.learn(candidate.reading, candidate.value)
         walkResult = grid.walk()
         return true
     }

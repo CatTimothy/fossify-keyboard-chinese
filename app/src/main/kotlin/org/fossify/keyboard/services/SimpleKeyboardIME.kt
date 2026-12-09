@@ -34,6 +34,7 @@ import android.view.inputmethod.CursorAnchorInfo
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.EditorInfo.IME_ACTION_NONE
 import android.view.inputmethod.EditorInfo.IME_FLAG_NO_ENTER_ACTION
+import android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
 import android.view.inputmethod.EditorInfo.IME_MASK_ACTION
 import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InlineSuggestionsRequest
@@ -172,6 +173,7 @@ class SimpleKeyboardIME : InputMethodService(), OnKeyboardActionListener, Shared
     private var inputTypeClass = TYPE_CLASS_TEXT
     private var inputTypeClassVariation = TYPE_CLASS_TEXT
     private var enterKeyType = IME_ACTION_NONE
+    private var noPersonalizedLearning = false
     private var switchToLetters = false
     private var breakIterator: BreakIterator? = null
     private var activeChineseSpec: ChineseInputSpec? = null
@@ -223,6 +225,7 @@ class SimpleKeyboardIME : InputMethodService(), OnKeyboardActionListener, Shared
         inputTypeClass = attribute!!.inputType and TYPE_MASK_CLASS
         inputTypeClassVariation = attribute.inputType and TYPE_MASK_VARIATION
         enterKeyType = attribute.imeOptions and (IME_MASK_ACTION or IME_FLAG_NO_ENTER_ACTION)
+        noPersonalizedLearning = attribute.imeOptions and IME_FLAG_NO_PERSONALIZED_LEARNING != 0
         chineseInput.finishComposing(null)
         updateChineseInput()
         keyboard = createNewKeyboard()
@@ -256,6 +259,8 @@ class SimpleKeyboardIME : InputMethodService(), OnKeyboardActionListener, Shared
             activeChineseSpec = spec
         }
         chineseInput.setInputMethod(this, spec)
+        chineseInput.isLearningAllowed = !noPersonalizedLearning
+        englishInput.isLearningAllowed = !noPersonalizedLearning
         chineseInput.isEnabledForField = inputTypeClass == TYPE_CLASS_TEXT && inputTypeClassVariation !in arrayOf(
             TYPE_TEXT_VARIATION_PASSWORD, TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, TYPE_TEXT_VARIATION_WEB_PASSWORD
         )

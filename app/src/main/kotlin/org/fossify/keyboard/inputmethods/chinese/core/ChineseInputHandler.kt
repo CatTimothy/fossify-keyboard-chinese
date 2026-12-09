@@ -6,14 +6,17 @@ import android.os.Looper
 import android.util.Log
 import android.view.inputmethod.InputConnection
 import org.fossify.commons.helpers.ensureBackgroundThread
+import org.fossify.keyboard.extensions.safeStorageContext
 import org.fossify.keyboard.helpers.MyKeyboard
+import java.io.File
 import java.io.IOException
 
 /**
  * Connects the [ChineseEngine] of the active [ChineseInputSpec] to the input connection. The
  * composition is not sent to the editor until it is committed: it is reported through
  * [showComposition] to be shown above the keys. After a commit, the candidates are predictions of
- * what may follow, from [AssociatedPhrases].
+ * what may follow, from [AssociatedPhrases]. Picked candidates are kept in [UserSelections], saved
+ * on the device, unless [isLearningAllowed] is false.
  */
 class ChineseInputHandler(
     private val showComposition: (ChineseComposition) -> Unit,
@@ -21,6 +24,8 @@ class ChineseInputHandler(
 ) {
     private var engine: ChineseEngine? = null
     private var associatedPhrases: AssociatedPhrases? = null
+    private var selections: UserSelections? = null
+    private var selectionsFile: File? = null
 
     /** The input method whose data is loaded or being loaded. */
     private var activeSpec: ChineseInputSpec? = null
@@ -33,6 +38,13 @@ class ChineseInputHandler(
         set(value) {
             field = value
             setKeyProbabilities(keyProbabilities)
+        }
+
+    /** False for fields that ask not to learn from what is typed, such as incognito tabs. */
+    var isLearningAllowed = true
+        set(value) {
+            field = value
+            selections?.isLearning = value
         }
 
     val isComposing: Boolean
@@ -50,16 +62,22 @@ class ChineseInputHandler(
             return
         }
 
+        selectionsFile?.let { selections?.saveInBackground(it) }
         activeSpec = spec
         engine = null
         associatedPhrases = null
+        selections = null
         clearCandidates()
         spec ?: return
 
         val assets = context.applicationContext.assets
+        val file = spec.userDataId?.let { File(context.safeStorageContext.filesDir, "chinese_selections_$it.txt") }
+        selectionsFile = file
         ensureBackgroundThread {
+            val loadedSelections = file?.let { UserSelections.read(it) } ?: UserSelections()
+            loadedSelections.isLearning = false // Until it is handed over on the main thread.
             val loadedEngine = try {
-                spec.createEngine(assets)
+                spec.createEngine(assets, loadedSelections)
             } catch (e: IOException) {
                 Log.e(TAG, "Failed to load ${spec.name}", e)
                 null
@@ -76,6 +94,7 @@ class ChineseInputHandler(
                 if (loadedEngine != null && activeSpec == spec) {
                     engine = loadedEngine
                     associatedPhrases = associated
+                    selections = loadedSelections.also { it.isLearning = isLearningAllowed }
                     setKeyProbabilities(keyProbabilities)
                 }
             }
@@ -154,6 +173,7 @@ class ChineseInputHandler(
             it.reset()
         }
         clearCandidates()
+        selectionsFile?.let { selections?.saveInBackground(it) }
     }
 
     /**

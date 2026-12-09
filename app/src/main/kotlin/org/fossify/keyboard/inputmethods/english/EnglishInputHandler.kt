@@ -34,6 +34,9 @@ class EnglishInputHandler(
     var autocorrectEnabled = true
     var predictionsEnabled = true
 
+    /** False for fields that ask not to learn from what is typed, such as incognito tabs. */
+    var isLearningAllowed = true
+
     private class Correction(val original: String, val corrected: String, val separator: String)
 
     fun setLanguageActive(context: Context, active: Boolean) {
@@ -171,7 +174,7 @@ class EnglishInputHandler(
         inputConnection.commitText(correction.original, 1)
         inputConnection.endBatchEdit()
         // The user meant this word, so stop correcting it.
-        history?.learnWord(correction.original)
+        history?.takeIf { isLearningAllowed }?.learnWord(correction.original)
         return true
     }
 
@@ -217,7 +220,7 @@ class EnglishInputHandler(
     }
 
     private fun learn(textBeforeWord: String, word: String) {
-        val history = history ?: return
+        val history = history?.takeIf { isLearningAllowed } ?: return
         val previous = textBeforeWord.trimEnd(' ').takeLastWhile { it.isWordChar() }
         // Only learn word pairs inside a sentence, separated by a single space.
         val endsWithOneSpace = textBeforeWord.endsWith(' ') && !textBeforeWord.dropLast(1).endsWith(' ')

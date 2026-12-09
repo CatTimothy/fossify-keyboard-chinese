@@ -9,6 +9,8 @@ import android.content.res.AssetManager
 class ChineseInputSpec(
     val name: String,
     val associatedPhrasesPath: String,
-    /** Loads the data and creates the engine. Called on a background thread. */
-    val createEngine: (AssetManager) -> ChineseEngine,
+    /** Names the file the user's picks are kept in, or null when the engine does not learn them. */
+    val userDataId: String? = null,
+    /** Loads the data and creates the engine, learning picks in the given selections. Called on a background thread. */
+    val createEngine: (AssetManager, UserSelections) -> ChineseEngine,
 )
