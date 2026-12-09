@@ -434,6 +434,7 @@ class MyKeyboard {
         mDefaultWidth = getDimensionOrFraction(a, R.styleable.MyKeyboard_keyWidth, mDisplayWidth, mDisplayWidth / 10)
         mDefaultHeight = res.getDimension(R.dimen.key_height).toInt()
         mDefaultHorizontalGap = getDimensionOrFraction(a, R.styleable.MyKeyboard_horizontalGap, mDisplayWidth, 0)
+        mKeyboardHeightMultiplier *= a.getFloat(R.styleable.MyKeyboard_keyHeightScale, 1F)
         a.recycle()
     }
 

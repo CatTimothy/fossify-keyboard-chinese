@@ -12,6 +12,8 @@
         <attr name="keyWidth" format="fraction" />
         <attr name="horizontalGap" format="fraction" />
         <attr name="isNumbersRow" format="boolean" />
+        <!-- Scales the height of every row, for layouts with more rows than usual. -->
+        <attr name="keyHeightScale" format="float" />
     </declare-styleable>
 
     <declare-styleable name="MyKeyboard_Key">

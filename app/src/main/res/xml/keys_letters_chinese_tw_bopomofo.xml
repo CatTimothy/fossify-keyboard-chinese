@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Bopomofo (Bopomofo) layout, standard Dachen (大千) arrangement -->
-<Keyboard xmlns:app="http://schemas.android.com/apk/res-auto">
+<!-- One letter row more than other layouts, so shrink the rows to keep the usual keyboard height. -->
+<Keyboard xmlns:app="http://schemas.android.com/apk/res-auto"
+    app:keyHeightScale="0.8">
     <Row app:isNumbersRow="true">
         <Key
             app:keyEdgeFlags="left"
@@ -35,8 +37,9 @@
             app:keyLabel="0"
             app:topSmallNumber="0" />
     </Row>
-    <Row app:keyWidth="9.09%p">
+    <Row app:keyWidth="8.5%p">
         <Key
+            app:horizontalGap="3.25%p"
             app:keyEdgeFlags="left"
             app:keyLabel="&#x3105;"
             app:popupCharacters="1"
@@ -91,8 +94,9 @@
             app:keyEdgeFlags="right"
             app:keyLabel="&#x3126;" />
     </Row>
-    <Row app:keyWidth="10%p">
+    <Row app:keyWidth="8.5%p">
         <Key
+            app:horizontalGap="7.5%p"
             app:keyEdgeFlags="left"
             app:keyLabel="&#x3106;" />
         <Key
@@ -115,8 +119,9 @@
             app:keyEdgeFlags="right"
             app:keyLabel="&#x3123;" />
     </Row>
-    <Row app:keyWidth="10%p">
+    <Row app:keyWidth="8.5%p">
         <Key
+            app:horizontalGap="7.5%p"
             app:keyEdgeFlags="left"
             app:keyLabel="&#x3107;" />
         <Key
