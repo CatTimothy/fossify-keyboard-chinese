@@ -64,7 +64,7 @@ class EnglishInputHandler(
                 Log.e(TAG, "Failed to load the English words", e)
                 null
             }
-            val loadedHistory = EnglishUserHistory.load(file)
+            val loadedHistory = EnglishUserHistory.shared(file)
 
             Handler(Looper.getMainLooper()).post {
                 isLoading = false

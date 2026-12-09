@@ -80,16 +80,16 @@ fun Context.getKeyboardLanguageText(language: Int): String {
         LANGUAGE_BENGALI -> getString(R.string.translation_bengali)
         LANGUAGE_BULGARIAN -> getString(R.string.translation_bulgarian)
         LANGUAGE_CENTRAL_KURDISH -> getString(R.string.translation_central_kurdish)
-        LANGUAGE_CHINESE_CN_PINYIN -> "${getString(R.string.chinese_cn)} (拼音)"
-        LANGUAGE_CHINESE_CN_CANGJIE -> "${getString(R.string.chinese_cn)} (仓颉)"
-        LANGUAGE_CHINESE_CN_STROKE -> "${getString(R.string.chinese_cn)} (笔画)"
-        LANGUAGE_CHINESE_HK_CANGJIE -> "${getString(R.string.cantonese_hk)} (倉頡)"
-        LANGUAGE_CHINESE_HK_JYUTPING -> "${getString(R.string.cantonese_hk)} (粵拼)"
-        LANGUAGE_CHINESE_HK_STROKE -> "${getString(R.string.cantonese_hk)} (筆畫)"
-        LANGUAGE_CHINESE_TW_BOPOMOFO -> "${getString(R.string.translation_chinese_tw)} (注音)"
-        LANGUAGE_CHINESE_TW_PINYIN -> "${getString(R.string.translation_chinese_tw)} (拼音)"
-        LANGUAGE_CHINESE_TW_CANGJIE -> "${getString(R.string.translation_chinese_tw)} (倉頡)"
-        LANGUAGE_CHINESE_TW_STROKE -> "${getString(R.string.translation_chinese_tw)} (筆畫)"
+        LANGUAGE_CHINESE_CN_PINYIN -> chineseMethod(R.string.translation_chinese_cn, R.string.input_method_pinyin)
+        LANGUAGE_CHINESE_CN_CANGJIE -> chineseMethod(R.string.translation_chinese_cn, R.string.input_method_cangjie)
+        LANGUAGE_CHINESE_CN_STROKE -> chineseMethod(R.string.translation_chinese_cn, R.string.input_method_stroke)
+        LANGUAGE_CHINESE_HK_CANGJIE -> chineseMethod(R.string.translation_chinese_hk, R.string.input_method_cangjie)
+        LANGUAGE_CHINESE_HK_JYUTPING -> chineseMethod(R.string.translation_chinese_hk, R.string.input_method_jyutping)
+        LANGUAGE_CHINESE_HK_STROKE -> chineseMethod(R.string.translation_chinese_hk, R.string.input_method_stroke)
+        LANGUAGE_CHINESE_TW_BOPOMOFO -> chineseMethod(R.string.translation_chinese_tw, R.string.input_method_bopomofo)
+        LANGUAGE_CHINESE_TW_PINYIN -> chineseMethod(R.string.translation_chinese_tw, R.string.input_method_pinyin)
+        LANGUAGE_CHINESE_TW_CANGJIE -> chineseMethod(R.string.translation_chinese_tw, R.string.input_method_cangjie)
+        LANGUAGE_CHINESE_TW_STROKE -> chineseMethod(R.string.translation_chinese_tw, R.string.input_method_stroke)
         LANGUAGE_CHUVASH -> getString(R.string.translation_chuvash)
         LANGUAGE_CZECH_QWERTY -> "${getString(R.string.translation_czech)} (QWERTY)"
         LANGUAGE_CZECH_QWERTZ -> "${getString(R.string.translation_czech)} (QWERTZ)"
@@ -130,3 +130,5 @@ fun Context.getKeyboardLanguageText(language: Int): String {
         else -> "${getString(R.string.translation_english)} (QWERTY)"
     }
 }
+
+private fun Context.chineseMethod(region: Int, method: Int) = "${getString(region)} (${getString(method)})"

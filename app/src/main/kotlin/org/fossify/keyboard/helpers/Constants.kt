@@ -20,8 +20,9 @@ const val SOUND_ALWAYS = 2
 
 const val SHOW_POPUP_ON_KEYPRESS = "show_popup_on_keypress"
 const val SHOW_KEY_BORDERS = "show_key_borders"
-const val AUTOCORRECT = "autocorrect"
-const val NEXT_WORD_PREDICTIONS = "next_word_predictions"
+const val SMART_INPUT_PREDICTIONS_OFF = "smart_input_predictions_off"
+const val SMART_INPUT_AUTOCORRECT_OFF = "smart_input_autocorrect_off"
+const val SMART_INPUT_LEARNING_OFF = "smart_input_learning_off"
 const val SENTENCES_CAPITALIZATION = "sentences_capitalization"
 const val SHOW_EMOJI_KEY = "show_emoji_key"
 const val SHOW_LANGUAGE_SWITCH_KEY = "show_language_switch_key"

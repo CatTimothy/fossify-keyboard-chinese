@@ -31,8 +31,16 @@
     <string name="keyboard_language">鍵盤語言</string>
     <string name="keyboard_height">鍵盤高度</string>
     <string name="show_key_borders">顯示按鍵邊框</string>
-    <string name="autocorrect">自動修正英文拼字</string>
-    <string name="next_word_predictions">預測下一個英文字</string>
+    <string name="smart_input">智能輸入</string>
+    <string name="predictive_text">預測文字</string>
+    <string name="autocorrect">自動修正</string>
+    <string name="personalized_learning">個人化學習</string>
+    <string name="smart_input_available">已啟用且支援的鍵盤</string>
+    <string name="smart_input_none_available">已啟用的鍵盤都不支援此功能</string>
+    <string name="smart_input_unavailable">不支援</string>
+    <string name="learned_data">已學習的字詞</string>
+    <string name="learned_english_words">學到的英文單字</string>
+    <string name="learned_english_pairs">英文前後字組合</string>
     <string name="show_numbers_row">顯示獨立數字列</string>
     <string name="start_sentences_capitalized">句首字母自動大寫</string>
     <string name="emojis">表情符號</string>
@@ -57,4 +65,10 @@
     <string name="sound_always">總是開啟</string>
     <string name="show_emoji_key">顯示表情符號鍵</string>
     <string name="show_language_switch_key">顯示語言切換鍵</string>
+    <!-- Chinese input methods -->
+    <string name="input_method_pinyin">拼音</string>
+    <string name="input_method_cangjie">倉頡</string>
+    <string name="input_method_stroke">筆畫</string>
+    <string name="input_method_jyutping">粵拼</string>
+    <string name="input_method_bopomofo">注音</string>
 </resources>

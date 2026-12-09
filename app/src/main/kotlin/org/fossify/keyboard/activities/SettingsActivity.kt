@@ -14,6 +14,7 @@ import org.fossify.commons.models.RadioItem
 import org.fossify.keyboard.R
 import org.fossify.keyboard.databinding.ActivitySettingsBinding
 import org.fossify.keyboard.dialogs.ManageKeyboardLanguagesDialog
+import org.fossify.keyboard.dialogs.SmartInputDialog
 import org.fossify.keyboard.extensions.config
 import org.fossify.keyboard.extensions.getCurrentVoiceInputMethod
 import org.fossify.keyboard.extensions.getKeyboardLanguageText
@@ -30,6 +31,7 @@ import org.fossify.keyboard.helpers.KEYBOARD_HEIGHT_90_PERCENT
 import org.fossify.keyboard.helpers.SOUND_ALWAYS
 import org.fossify.keyboard.helpers.SOUND_NONE
 import org.fossify.keyboard.helpers.SOUND_SYSTEM
+import org.fossify.keyboard.inputmethods.SmartInputFeature
 import java.util.Locale
 import kotlin.system.exitProcess
 
@@ -58,8 +60,8 @@ class SettingsActivity : SimpleActivity() {
         setupSoundOnKeypress()
         setupShowPopupOnKeypress()
         setupShowKeyBorders()
-        setupAutocorrect()
-        setupNextWordPredictions()
+        setupSmartInput()
+        setupLearnedData()
         setupManageKeyboardLanguages()
         setupKeyboardLanguage()
         setupKeyboardHeightMultiplier()
@@ -79,6 +81,7 @@ class SettingsActivity : SimpleActivity() {
                 settingsLayoutAppearanceLabel,
                 settingsKeypressLabel,
                 settingsTypingInputLabel,
+                settingsSmartInputLabel,
                 settingsClipboardSettingsLabel
             ).forEach {
                 it.setTextColor(getProperPrimaryColor())
@@ -183,23 +186,34 @@ class SettingsActivity : SimpleActivity() {
         }
     }
 
-    private fun setupAutocorrect() {
+    private fun setupSmartInput() {
         binding.apply {
-            settingsAutocorrect.isChecked = config.autocorrect
-            settingsAutocorrectHolder.setOnClickListener {
-                settingsAutocorrect.toggle()
-                config.autocorrect = settingsAutocorrect.isChecked
+            mapOf(
+                SmartInputFeature.PREDICTIONS to (settingsPredictiveTextHolder to settingsPredictiveText),
+                SmartInputFeature.AUTOCORRECT to (settingsAutocorrectHolder to settingsAutocorrect),
+                SmartInputFeature.LEARNING to (settingsPersonalizedLearningHolder to settingsPersonalizedLearning),
+            ).forEach { (feature, views) ->
+                val (holder, value) = views
+                value.text = getSmartInputText(feature)
+                holder.setOnClickListener {
+                    SmartInputDialog(this@SettingsActivity, feature) {
+                        value.text = getSmartInputText(feature)
+                    }
+                }
             }
         }
     }
 
-    private fun setupNextWordPredictions() {
-        binding.apply {
-            settingsNextWordPredictions.isChecked = config.nextWordPredictions
-            settingsNextWordPredictionsHolder.setOnClickListener {
-                settingsNextWordPredictions.toggle()
-                config.nextWordPredictions = settingsNextWordPredictions.isChecked
-            }
+    /** The enabled keyboards [feature] is on for. */
+    private fun getSmartInputText(feature: SmartInputFeature): String {
+        val languages = config.selectedLanguages.filter { feature.supports(it) && config.isSmartInputOn(feature, it) }
+        val names = languages.map { getKeyboardLanguageText(it) }.sorted()
+        return if (names.isEmpty()) getString(R.string.none) else names.joinToString(", ")
+    }
+
+    private fun setupLearnedData() {
+        binding.settingsLearnedDataHolder.setOnClickListener {
+            startActivity(Intent(this, LearnedDataActivity::class.java))
         }
     }
 

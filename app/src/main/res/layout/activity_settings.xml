@@ -151,36 +151,6 @@
 
             </RelativeLayout>
 
-            <RelativeLayout
-                android:id="@+id/settings_autocorrect_holder"
-                style="@style/SettingsHolderSwitchStyle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content">
-
-                <org.fossify.commons.views.MyMaterialSwitch
-                    android:id="@+id/settings_autocorrect"
-                    style="@style/SettingsSwitchStyle"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/autocorrect" />
-
-            </RelativeLayout>
-
-            <RelativeLayout
-                android:id="@+id/settings_next_word_predictions_holder"
-                style="@style/SettingsHolderSwitchStyle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content">
-
-                <org.fossify.commons.views.MyMaterialSwitch
-                    android:id="@+id/settings_next_word_predictions"
-                    style="@style/SettingsSwitchStyle"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/next_word_predictions" />
-
-            </RelativeLayout>
-
             <include
                 android:id="@+id/settings_general_divider"
                 layout="@layout/divider" />
@@ -389,6 +359,101 @@
 
             <include
                 android:id="@+id/settings_typing_input_divider"
+                layout="@layout/divider" />
+
+            <TextView
+                android:id="@+id/settings_smart_input_label"
+                style="@style/SettingsSectionLabelStyle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/smart_input" />
+
+            <RelativeLayout
+                android:id="@+id/settings_predictive_text_holder"
+                style="@style/SettingsHolderTextViewStyle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <org.fossify.commons.views.MyTextView
+                    android:id="@+id/settings_predictive_text_label"
+                    style="@style/SettingsTextLabelStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/predictive_text" />
+
+                <org.fossify.commons.views.MyTextView
+                    android:id="@+id/settings_predictive_text"
+                    style="@style/SettingsTextValueStyle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_below="@+id/settings_predictive_text_label"
+                    tools:text="@string/translation_english" />
+
+            </RelativeLayout>
+
+            <RelativeLayout
+                android:id="@+id/settings_autocorrect_holder"
+                style="@style/SettingsHolderTextViewStyle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <org.fossify.commons.views.MyTextView
+                    android:id="@+id/settings_autocorrect_label"
+                    style="@style/SettingsTextLabelStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/autocorrect" />
+
+                <org.fossify.commons.views.MyTextView
+                    android:id="@+id/settings_autocorrect"
+                    style="@style/SettingsTextValueStyle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_below="@+id/settings_autocorrect_label"
+                    tools:text="@string/translation_english" />
+
+            </RelativeLayout>
+
+            <RelativeLayout
+                android:id="@+id/settings_personalized_learning_holder"
+                style="@style/SettingsHolderTextViewStyle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <org.fossify.commons.views.MyTextView
+                    android:id="@+id/settings_personalized_learning_label"
+                    style="@style/SettingsTextLabelStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/personalized_learning" />
+
+                <org.fossify.commons.views.MyTextView
+                    android:id="@+id/settings_personalized_learning"
+                    style="@style/SettingsTextValueStyle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_below="@+id/settings_personalized_learning_label"
+                    tools:text="@string/translation_english" />
+
+            </RelativeLayout>
+
+            <RelativeLayout
+                android:id="@+id/settings_learned_data_holder"
+                style="@style/SettingsHolderTextViewOneLinerStyle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <org.fossify.commons.views.MyTextView
+                    android:id="@+id/settings_learned_data_label"
+                    style="@style/SettingsTextLabelStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/learned_data" />
+
+            </RelativeLayout>
+
+            <include
+                android:id="@+id/settings_smart_input_divider"
                 layout="@layout/divider" />
 
             <TextView

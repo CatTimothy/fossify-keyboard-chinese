@@ -4,6 +4,7 @@ import android.content.Context
 import org.fossify.commons.helpers.BaseConfig
 import org.fossify.keyboard.extensions.isDeviceLocked
 import org.fossify.keyboard.extensions.safeStorageContext
+import org.fossify.keyboard.inputmethods.SmartInputFeature
 import java.util.Locale
 
 class Config(context: Context) : BaseConfig(context) {
@@ -39,13 +40,15 @@ class Config(context: Context) : BaseConfig(context) {
         get() = prefs.getBoolean(SHOW_KEY_BORDERS, true)
         set(showKeyBorders) = prefs.edit().putBoolean(SHOW_KEY_BORDERS, showKeyBorders).apply()
 
-    var autocorrect: Boolean
-        get() = prefs.getBoolean(AUTOCORRECT, true)
-        set(autocorrect) = prefs.edit().putBoolean(AUTOCORRECT, autocorrect).apply()
+    /** Whether [feature] is on for the keyboard [language]. */
+    fun isSmartInputOn(feature: SmartInputFeature, language: Int) =
+        language.toString() !in prefs.getStringSet(feature.offKey, emptySet())!!
 
-    var nextWordPredictions: Boolean
-        get() = prefs.getBoolean(NEXT_WORD_PREDICTIONS, true)
-        set(nextWordPredictions) = prefs.edit().putBoolean(NEXT_WORD_PREDICTIONS, nextWordPredictions).apply()
+    fun setSmartInputOn(feature: SmartInputFeature, language: Int, on: Boolean) {
+        val off = prefs.getStringSet(feature.offKey, emptySet())!!.toMutableSet()
+        if (on) off.remove(language.toString()) else off.add(language.toString())
+        prefs.edit().putStringSet(feature.offKey, off).apply()
+    }
 
     var lastExportedClipsFolder: String
         get() = prefs.getString(LAST_EXPORTED_CLIPS_FOLDER, "")!!

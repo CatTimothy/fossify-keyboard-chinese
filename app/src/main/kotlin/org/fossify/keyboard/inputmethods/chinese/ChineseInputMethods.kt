@@ -53,6 +53,10 @@ object ChineseInputMethods {
     val languages: Set<Int>
         get() = specs.keys
 
+    /** The keyboard language of each input method that learns, by its user data id. */
+    val learningLanguages: Map<String, Int>
+        get() = specs.entries.mapNotNull { (language, spec) -> spec.userDataId?.let { it to language } }.toMap()
+
     fun forLanguage(language: Int): ChineseInputSpec? = specs[language]
 
     private fun associated(region: String) = "$ROOT/$region/associated.txt"

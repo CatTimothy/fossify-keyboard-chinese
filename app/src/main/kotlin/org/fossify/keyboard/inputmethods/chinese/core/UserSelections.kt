@@ -47,6 +47,29 @@ class UserSelections(private val clock: () -> Long = System::currentTimeMillis) 
             .map { it.first }
     }
 
+    /** The (reading, value) pairs that still count, by reading. */
+    val entries: List<Pair<String, String>>
+        get() {
+            val now = clock()
+            return picks.entries.sortedBy { it.key }.flatMap { (reading, values) ->
+                values.filterValues { decayed(it, now) >= MIN_WEIGHT }.keys.sorted().map { reading to it }
+            }
+        }
+
+    fun forget(reading: String, value: String) {
+        val values = picks[reading] ?: return
+        values.remove(value)
+        if (values.isEmpty()) {
+            picks.remove(reading)
+        }
+        isDirty = true
+    }
+
+    fun clear() {
+        picks.clear()
+        isDirty = true
+    }
+
     /** The picks as text for [load], marking them saved. Call on the thread that changes them. */
     fun serialize(): String {
         isDirty = false
@@ -82,6 +105,14 @@ class UserSelections(private val clock: () -> Long = System::currentTimeMillis) 
         private const val LOAD_FACTOR = 0.75f
         private const val FIELDS = 4
         private const val TAG = "UserSelections"
+        private val shared = HashMap<String, UserSelections>()
+
+        /** The file holding the picks of the input method with user data [id]. */
+        fun file(filesDir: File, id: String) = File(filesDir, "chinese_selections_$id.txt")
+
+        /** The picks saved in [file], read once and shared by the keyboard and the settings. */
+        @Synchronized
+        fun shared(file: File): UserSelections = shared.getOrPut(file.path) { read(file) }
 
         /** Reads the picks saved in [file], or none when it cannot be read. */
         fun read(file: File): UserSelections = try {

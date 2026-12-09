@@ -2,6 +2,4 @@
 <resources>
     <string name="abc">ABC</string>
     <string name="app_name">Kitty Keyboard (Fossify)</string>
-    <string name="chinese_cn">中文 (中国)</string>
-    <string name="cantonese_hk">粵語 (香港)</string>
 </resources>

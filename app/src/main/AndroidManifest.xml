@@ -38,6 +38,13 @@
             android:label="@string/manage_clipboard_items"
             android:parentActivityName=".activities.SettingsActivity" />
 
+        <activity
+            android:name=".activities.LearnedDataActivity"
+            android:configChanges="orientation"
+            android:exported="false"
+            android:label="@string/learned_data"
+            android:parentActivityName=".activities.SettingsActivity" />
+
         <service
             android:name=".services.SimpleKeyboardIME"
             android:directBootAware="true"

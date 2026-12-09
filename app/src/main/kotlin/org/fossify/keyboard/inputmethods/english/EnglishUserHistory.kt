@@ -43,6 +43,36 @@ class EnglishUserHistory {
         return learnedWords.filterKeys { it.startsWith(key) && it != key }.values.toList()
     }
 
+    /** The words learned because the user kept them, by word. */
+    val words: List<String>
+        get() = learnedWords.values.sortedBy { it.lowercase() }
+
+    /** The (previous, next, count) word pairs seen, most frequent first. */
+    val pairs: List<Triple<String, String, Int>>
+        get() = bigrams.flatMap { (previous, followers) ->
+            followers.map { (next, count) -> Triple(previous, next, count) }
+        }.sortedByDescending { it.third }
+
+    fun forgetWord(word: String) {
+        learnedWords.remove(word.lowercase())
+        isDirty = true
+    }
+
+    fun forgetPair(previous: String, next: String) {
+        val followers = bigrams[previous] ?: return
+        followers.remove(next)
+        if (followers.isEmpty()) {
+            bigrams.remove(previous)
+        }
+        isDirty = true
+    }
+
+    fun clear() {
+        learnedWords.clear()
+        bigrams.clear()
+        isDirty = true
+    }
+
     /** The history as text for [write], marking it saved. Call on the thread that changes it. */
     fun serialize(): String {
         isDirty = false
@@ -70,6 +100,12 @@ class EnglishUserHistory {
         private const val KEEP_DENOMINATOR = 4
         private const val WORD_FIELDS = 2
         private const val BIGRAM_FIELDS = 4
+
+        private val shared = HashMap<String, EnglishUserHistory>()
+
+        /** The history saved in [file], read once and shared by the keyboard and the settings. */
+        @Synchronized
+        fun shared(file: File): EnglishUserHistory = shared.getOrPut(file.path) { load(file) }
 
         fun write(text: String, file: File) {
             try {

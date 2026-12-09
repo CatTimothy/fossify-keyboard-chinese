@@ -47,6 +47,9 @@ class ChineseInputHandler(
             selections?.isLearning = value
         }
 
+    /** False to not suggest what may follow committed text. */
+    var predictionsEnabled = true
+
     val isComposing: Boolean
         get() = engine?.isComposing == true
 
@@ -71,10 +74,10 @@ class ChineseInputHandler(
         spec ?: return
 
         val assets = context.applicationContext.assets
-        val file = spec.userDataId?.let { File(context.safeStorageContext.filesDir, "chinese_selections_$it.txt") }
+        val file = spec.userDataId?.let { UserSelections.file(context.safeStorageContext.filesDir, it) }
         selectionsFile = file
         ensureBackgroundThread {
-            val loadedSelections = file?.let { UserSelections.read(it) } ?: UserSelections()
+            val loadedSelections = file?.let { UserSelections.shared(it) } ?: UserSelections()
             loadedSelections.isLearning = false // Until it is handed over on the main thread.
             val loadedEngine = try {
                 spec.createEngine(assets, loadedSelections)
@@ -208,7 +211,7 @@ class ChineseInputHandler(
     }
 
     private fun showPredictions(committedText: String) {
-        val predictions = associatedPhrases?.predict(committedText).orEmpty()
+        val predictions = associatedPhrases?.takeIf { predictionsEnabled }?.predict(committedText).orEmpty()
         if (predictions.isEmpty()) {
             clearCandidates()
         } else {

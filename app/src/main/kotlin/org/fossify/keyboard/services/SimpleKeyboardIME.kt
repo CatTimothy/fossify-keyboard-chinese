@@ -141,6 +141,7 @@ import org.fossify.keyboard.helpers.SHOW_NUMBERS_ROW
 import org.fossify.keyboard.helpers.ShiftState
 import org.fossify.keyboard.helpers.VOICE_INPUT_METHOD
 import org.fossify.keyboard.helpers.cachedVNTelexData
+import org.fossify.keyboard.inputmethods.SmartInputFeature
 import org.fossify.keyboard.inputmethods.chinese.ChineseInputMethods
 import org.fossify.keyboard.inputmethods.chinese.core.ChineseInputHandler
 import org.fossify.keyboard.inputmethods.chinese.core.ChineseInputSpec
@@ -244,9 +245,10 @@ class SimpleKeyboardIME : InputMethodService(), OnKeyboardActionListener, Shared
     }
 
     private fun updateChineseInput() {
-        englishInput.setLanguageActive(this, config.keyboardLanguage in ENGLISH_LANGUAGES)
-        englishInput.autocorrectEnabled = config.autocorrect
-        englishInput.predictionsEnabled = config.nextWordPredictions
+        val language = config.keyboardLanguage
+        englishInput.setLanguageActive(this, language in ENGLISH_LANGUAGES)
+        englishInput.autocorrectEnabled = config.isSmartInputOn(SmartInputFeature.AUTOCORRECT, language)
+        englishInput.predictionsEnabled = config.isSmartInputOn(SmartInputFeature.PREDICTIONS, language)
         englishInput.isEnabledForField = inputTypeClass == TYPE_CLASS_TEXT && inputTypeClassVariation !in arrayOf(
             TYPE_TEXT_VARIATION_PASSWORD, TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, TYPE_TEXT_VARIATION_WEB_PASSWORD,
             TYPE_TEXT_VARIATION_URI, TYPE_TEXT_VARIATION_EMAIL_ADDRESS, TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS
@@ -259,8 +261,10 @@ class SimpleKeyboardIME : InputMethodService(), OnKeyboardActionListener, Shared
             activeChineseSpec = spec
         }
         chineseInput.setInputMethod(this, spec)
-        chineseInput.isLearningAllowed = !noPersonalizedLearning
-        englishInput.isLearningAllowed = !noPersonalizedLearning
+        val isLearningAllowed = config.isSmartInputOn(SmartInputFeature.LEARNING, language) && !noPersonalizedLearning
+        chineseInput.isLearningAllowed = isLearningAllowed
+        chineseInput.predictionsEnabled = config.isSmartInputOn(SmartInputFeature.PREDICTIONS, language)
+        englishInput.isLearningAllowed = isLearningAllowed
         chineseInput.isEnabledForField = inputTypeClass == TYPE_CLASS_TEXT && inputTypeClassVariation !in arrayOf(
             TYPE_TEXT_VARIATION_PASSWORD, TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, TYPE_TEXT_VARIATION_WEB_PASSWORD
         )

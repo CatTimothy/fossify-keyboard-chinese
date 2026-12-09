@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:paddingStart="@dimen/activity_margin"
+    android:paddingEnd="@dimen/small_margin">
+
+    <org.fossify.commons.views.MyTextView
+        android:id="@+id/learned_entry_text"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_centerVertical="true"
+        android:paddingVertical="@dimen/medium_margin"
+        android:textSize="@dimen/bigger_text_size"
+        tools:text="中國" />
+
+    <org.fossify.commons.views.MyTextView
+        android:id="@+id/learned_entry_detail"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_centerVertical="true"
+        android:layout_marginStart="@dimen/medium_margin"
+        android:layout_toStartOf="@+id/learned_entry_delete"
+        android:layout_toEndOf="@+id/learned_entry_text"
+        android:alpha="0.6"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textSize="@dimen/normal_text_size"
+        tools:text="ㄓㄨㄥ-ㄍㄨㄛˊ" />
+
+    <ImageView
+        android:id="@+id/learned_entry_delete"
+        android:layout_width="@dimen/clip_drag_icon_height"
+        android:layout_height="@dimen/clip_drag_icon_height"
+        android:layout_alignParentEnd="true"
+        android:layout_centerVertical="true"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/delete"
+        android:padding="@dimen/medium_margin"
+        android:src="@drawable/ic_delete_vector" />
+
+</RelativeLayout>
