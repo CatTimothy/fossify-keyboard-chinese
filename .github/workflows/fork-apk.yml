@@ -1,11 +1,14 @@
 name: Fork APK
 
-# Builds and tests this fork only when a v* release tag is pushed, then publishes a release with a release APK and a debug
-# APK, both signed with the release key.
+# Builds and tests this fork when VERSION_NAME in gradle.properties changes on the release branch (tagging the commit as
+# v<VERSION_NAME>), or when a v* tag is pushed by hand, then publishes a release with a release APK and a debug APK, both
+# signed with the release key.
 # Never runs in FossifyOrg repositories.
 
 on:
   push:
+    branches: [release]
+    paths: ["gradle.properties"]
     tags: ["v*"]
 
 concurrency:
@@ -16,9 +19,40 @@ permissions:
   contents: write
 
 jobs:
-  build:
+  check:
     if: github.repository_owner != 'FossifyOrg'
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      build: ${{ steps.tag.outputs.build }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Decide tag
+        id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+            echo "build=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          tag="v$(sed -n 's/^VERSION_NAME=//p' gradle.properties)"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" > /dev/null 2>&1; then
+            echo "Tag $tag already exists, VERSION_NAME did not change; skipping."
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: check
+    if: needs.check.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ needs.check.outputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6
@@ -30,10 +64,10 @@ jobs:
       - name: Set version
         id: version
         run: |
-          name="${GITHUB_REF_NAME#v}"
+          name="${TAG#v}"
           expected=$(sed -n 's/^VERSION_NAME=//p' gradle.properties)
           if [ "$name" != "$expected" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match VERSION_NAME=$expected in gradle.properties"
+            echo "::error::Tag $TAG does not match VERSION_NAME=$expected in gradle.properties"
             exit 1
           fi
           echo "name=$name" >> "$GITHUB_OUTPUT"
@@ -101,6 +135,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" "${{ steps.apk.outputs.path }}" "${{ steps.apk.outputs.debug_path }}" \
-            --title "$GITHUB_REF_NAME" \
+          gh release create "$TAG" "${{ steps.apk.outputs.path }}" "${{ steps.apk.outputs.debug_path }}" \
+            --target "$GITHUB_SHA" \
+            --title "$TAG" \
             --generate-notes
