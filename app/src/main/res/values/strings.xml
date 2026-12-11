@@ -45,9 +45,9 @@
     <string name="predictive_text">Predictive text</string>
     <string name="autocorrect">Autocorrect</string>
     <string name="personalized_learning">Personalized learning</string>
-    <string name="smart_input_available">Enabled keyboards that support it</string>
-    <string name="smart_input_none_available">None of the enabled keyboards supports it</string>
-    <string name="smart_input_unavailable">Not supported</string>
+    <string name="enabled">Enabled</string>
+    <string name="no_enabled_keyboard_supports_it">None of the enabled keyboards supports it</string>
+    <string name="not_supported">Not supported</string>
     <string name="learned_data">Learned words and phrases</string>
     <string name="learned_english_words">Learned English words</string>
     <string name="learned_english_pairs">English word pairs</string>

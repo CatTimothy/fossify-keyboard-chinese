@@ -35,9 +35,9 @@
     <string name="predictive_text">預測文字</string>
     <string name="autocorrect">自動修正</string>
     <string name="personalized_learning">個人化學習</string>
-    <string name="smart_input_available">已啟用且支援的鍵盤</string>
-    <string name="smart_input_none_available">已啟用的鍵盤都不支援此功能</string>
-    <string name="smart_input_unavailable">不支援</string>
+    <string name="enabled">已啟用</string>
+    <string name="no_enabled_keyboard_supports_it">已啟用的鍵盤都不支援此功能</string>
+    <string name="not_supported">不支援</string>
     <string name="learned_data">已學習的字詞</string>
     <string name="learned_english_words">學到的英文單字</string>
     <string name="learned_english_pairs">英文前後字組合</string>

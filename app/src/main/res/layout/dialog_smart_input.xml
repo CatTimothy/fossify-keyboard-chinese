@@ -13,7 +13,7 @@
             style="@style/SettingsSectionLabelStyle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/smart_input_available" />
+            android:text="@string/enabled" />
 
         <LinearLayout
             android:id="@+id/smart_input_available_list"
@@ -27,7 +27,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:padding="@dimen/activity_margin"
-            android:text="@string/smart_input_none_available" />
+            android:text="@string/no_enabled_keyboard_supports_it" />
 
         <include
             android:id="@+id/smart_input_divider"
@@ -38,7 +38,7 @@
             style="@style/SettingsSectionLabelStyle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/smart_input_unavailable" />
+            android:text="@string/not_supported" />
 
         <LinearLayout
             android:id="@+id/smart_input_unavailable_list"
